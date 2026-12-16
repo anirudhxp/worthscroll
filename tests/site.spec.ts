@@ -1,0 +1,74 @@
+import { test, expect } from "@playwright/test";
+import { recommend, defaults, settings } from "../src/lib/model";
+import { sample } from "../src/lib/sample";
+import { parseURL } from "../src/lib/youtube";
+test("reject invalid sources and normalize video links", () => {
+  for (const s of [
+    "https://www.youtube.com/shorts/GfO-3Oir-qM",
+    "javascript:alert(1)",
+    "https://youtube.com.example.org/watch?v=GfO-3Oir-qM",
+  ])
+    expect(() => parseURL(s)).toThrow();
+  expect(parseURL("https://youtu.be/GfO-3Oir-qM?t=2").id).toBe("GfO-3Oir-qM");
+});
+test("recommendations explain follows and exclude watched or dismissed videos", () => {
+  const [a, b, c] = sample.videos,
+    r = recommend(
+      sample.videos,
+      { ...defaults, dismissed: [a.id], follows: [c.channel] },
+      [b.id],
+      settings,
+    );
+  expect(r[0].v).toBe(c);
+  expect(r[0].reason).toContain("follow");
+  expect(r.every((x) => x.v !== a && x.v !== b)).toBeTruthy();
+});
+test("browse, search, view and restrict access", async ({ page, request }) => {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".hero h1")).toBeVisible();
+  await expect(page.locator("article")).toHaveCount(12);
+  await page.getByRole("link", { name: "Load more" }).click();
+  await expect(page.locator("article")).toHaveCount(13);
+  await page.getByLabel("Next pick").click();
+  await expect(page.locator(".hero h1")).toContainText("FUTURE");
+  await page.locator("#q").fill("black holes");
+  await page.locator("#q").press("Enter");
+  await expect(page.locator("article")).toHaveCount(1);
+  await page.locator("article .title").click();
+  await expect(page.locator("iframe")).toHaveAttribute(
+    "src",
+    /youtube.com\/embed\/zUyH3XhpLTo/,
+  );
+  await page.goto("/admin");
+  await expect(page.getByText("Administration")).toHaveCount(0);
+  expect(
+    (await request.post("/api", { multipart: { op: "settings" } })).status(),
+  ).toBe(503);
+});
+for (const width of [1440, 820, 375])
+  test("responsive " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 920 });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page
+      .locator(".thumb img")
+      .evaluateAll((imgs) =>
+        Promise.all(
+          imgs
+            .slice(0, 3)
+            .map((i) => (i as HTMLImageElement).decode().catch(() => null)),
+        ),
+      );
+    await page.screenshot({ path: "test-results/" + width + ".jpg" });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    await page.getByLabel("Theme").click();
+    await page.getByRole("button", { name: "Dark" }).click();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    if (width < 950) {
+      await page.getByLabel("Toggle sidebar").click();
+      await expect(page.locator("aside")).toBeVisible();
+    }
+  });

@@ -1,0 +1,476 @@
+import { Account, AppwriteException, ID, Query } from "node-appwrite";
+import { cookies } from "next/headers";
+import { revalidateTag } from "next/cache";
+import {
+  account,
+  admin,
+  viewer,
+  site,
+  preview,
+  mine,
+  get,
+  put,
+  key,
+  rows,
+  patch,
+  remove,
+  profile,
+  catalog,
+  users,
+  config,
+  type Tag,
+} from "@/lib/db";
+import {
+  defaults,
+  settings,
+  type Video,
+  type Category,
+  type Channel,
+} from "@/lib/model";
+import { parseURL, check, InputError, refresh, importURL } from "@/lib/youtube";
+
+const limits = new Map<string, number[]>();
+function limit(k: string, n: number) {
+  const now = Date.now(),
+    recent = (limits.get(k) || []).filter((t) => now - t < 60000);
+  check(recent.length < n, "Too many requests. Try again in a minute.");
+  if (limits.size > 5000) limits.clear();
+  limits.set(k, [...recent, now]);
+}
+const ok = (to = "", message = "") => Response.json({ to, message });
+const invalidate = () => revalidateTag("catalog", { expire: 0 });
+async function erase(user: string, table: string) {
+  for (const r of await rows<{ $id: string }>(table, [
+    ...mine(user),
+    Query.select(["$id"]),
+  ]))
+    await remove(table, r.$id);
+}
+function number(s: string, max = 100) {
+  const n = Number(s);
+  check(Number.isInteger(n) && n >= 0 && n <= max);
+  return n;
+}
+export async function POST(req: Request) {
+  try {
+    if (preview)
+      return Response.json(
+        { error: "Connect Appwrite to use accounts and community features." },
+        { status: 503 },
+      );
+    if (
+      process.env.SYNC_SECRET &&
+      req.headers.get("authorization") === "Bearer " + process.env.SYNC_SECRET
+    ) {
+      if ((await config()).sync) {
+        await refresh();
+        invalidate();
+      }
+      return ok();
+    }
+    if (req.headers.get("origin") !== new URL(site).origin)
+      return new Response(null, { status: 403 });
+    check(
+      req.headers.has("content-length") &&
+        Number(req.headers.get("content-length")) < 64000 &&
+        req.headers.get("content-type")?.startsWith("multipart/form-data"),
+    );
+    const form = await req.formData();
+    function field(name: string, max = 512) {
+      const s = String(form.get(name) ?? "").trim();
+      check(s.length <= max);
+      return s;
+    }
+    const all = (name: string) =>
+      Array.from(new Set(form.getAll(name).map(String)));
+    const op = field("op"),
+      id = field("id"),
+      email = field("email", 254),
+      password = String(form.get("password") ?? ""),
+      name = field("name", 120),
+      category = field("category"),
+      status = field("status"),
+      reason = field("reason", 2000);
+    const ip =
+      req.headers.get("x-real-ip") ||
+      req.headers.get("x-forwarded-for")?.split(",").at(-1) ||
+      "local";
+    limit(ip, 80);
+    const jar = await cookies();
+    if (["register", "login", "forgot", "reset", "verify"].includes(op)) {
+      limit(ip + "auth", 12);
+      const auth = new Account(admin()),
+        token = { userId: field("userId"), secret: field("secret", 2048) };
+      if (op === "forgot") {
+        await auth
+          .createRecovery({ email, url: site + "/reset" })
+          .catch((e) => {
+            if (e.code !== 404) throw e;
+          });
+        return ok("", "If registered, check your email.");
+      }
+      if (op === "reset") {
+        await auth.updateRecovery({ ...token, password });
+        return ok("/login");
+      }
+      if (op === "verify") {
+        await auth.updateEmailVerification(token);
+        return ok("/account");
+      }
+      if (op === "register") {
+        check(name);
+        await auth.create({ userId: ID.unique(), email, password, name });
+      }
+      const s = await auth.createEmailPasswordSession({ email, password });
+      check(s.secret, "Check Appwrite session permissions.");
+      jar.set("ws", s.secret, {
+        httpOnly: true,
+        secure: site.startsWith("https:"),
+        sameSite: "lax",
+        path: "/",
+        expires: new Date(s.expire),
+      });
+      if (op === "register")
+        await (
+          await account()
+        ).createEmailVerification({ url: site + "/verify" });
+      return ok("/account");
+    }
+    const u = await viewer(),
+      user = u?.id || "";
+    if (op === "logout") {
+      if (u) await (await account()).deleteSession({ sessionId: "current" });
+      jar.delete("ws");
+      return ok("/");
+    }
+    if (op === "submit" || op === "report") {
+      limit(ip + "community", 4);
+      check(!field("website") && reason.length >= 5, "Give a short reason.");
+      const data = await catalog();
+      if (op === "submit") {
+        const parsed = parseURL(field("url"));
+        check(data.categories.some((c) => c.slug === category));
+        check(
+          !(await get(
+            parsed.kind === "video" ? "videos" : "channels",
+            key(parsed.id),
+          )),
+          "Already in the catalog or review queue.",
+        );
+        await put(
+          "submissions",
+          key(parsed.url),
+          {
+            user,
+            url: parsed.url,
+            kind: parsed.kind,
+            category,
+            reason,
+            status: "pending",
+          },
+          true,
+        );
+      } else {
+        check(data.videos.some((v) => v.id === id) && reason.length <= 128);
+        await put(
+          "reports",
+          key(id + ":" + (user || key(ip))),
+          {
+            user,
+            video: id,
+            reason,
+            description: field("description", 2000),
+            status: "pending",
+          },
+          true,
+        );
+      }
+      return ok("", "Thank you. Sent for human review.");
+    }
+    if (!u) return Response.json({ error: "Sign in first." }, { status: 401 });
+    if (op === "resend") {
+      limit(ip + "mail", 2);
+      await (
+        await account()
+      ).createEmailVerification({ url: site + "/verify" });
+      return ok("", "Check your email.");
+    }
+    if (op === "theme") {
+      const theme = field("theme");
+      check(["system", "light", "dark"].includes(theme));
+      if (await get("user_profiles", user))
+        await patch("user_profiles", user, { theme });
+      else await put("user_profiles", user, { user, ...defaults, theme }, true);
+      return ok();
+    }
+    if (op === "delete") {
+      limit(ip + "delete", 4);
+      check(field("confirm") === "DELETE");
+
+      const auth = new Account(admin());
+      const test = await auth.createEmailPasswordSession({
+        email: u.email,
+        password,
+      });
+      check(test.userId === user);
+      for (const table of [
+        "watch_history",
+        "reports",
+        "submissions",
+        "user_profiles",
+      ])
+        await erase(user, table);
+      await users().delete({ userId: user });
+      jar.delete("ws");
+      return ok("/");
+    }
+    if (
+      [
+        "likes",
+        "saved",
+        "follows",
+        "dismissed",
+        "history",
+        "preferences",
+        "clear",
+        "resetProfile",
+      ].includes(op)
+    ) {
+      const p = await profile(user),
+        data = await catalog();
+      if (op === "clear" || op === "resetProfile") {
+        await erase(user, "watch_history");
+        if (op === "resetProfile")
+          await put("user_profiles", user, {
+            user,
+            ...defaults,
+            theme: p.theme,
+            display: p.display,
+            saved: p.saved,
+          });
+        return ok();
+      }
+      if (op === "preferences") {
+        const interests = all("interests"),
+          tags = all("tags"),
+          theme = field("theme"),
+          display = field("display");
+        check(
+          name &&
+            ["system", "light", "dark"].includes(theme) &&
+            ["grid", "compact"].includes(display) &&
+            interests.length <= 300 &&
+            tags.length <= 300 &&
+            interests.every((t) => data.categories.some((c) => c.slug === t)) &&
+            tags.every((t) => data.videos.some((v) => v.tags.includes(t))),
+        );
+        if (name !== u.name) await (await account()).updateName({ name });
+        await put("user_profiles", user, {
+          ...defaults,
+          ...Object.fromEntries(
+            Object.keys(defaults).map((k) => [k, p[k as keyof typeof p]]),
+          ),
+          user,
+          theme,
+          display,
+          interests,
+          tags,
+          personal: form.has("personal"),
+        });
+        return ok("", "Preferences saved.");
+      }
+      const list = op === "follows" ? data.channels : data.videos;
+      if (op === "history") {
+        check(list.some((v) => v.id === id));
+        await put("watch_history", key(user + ":" + id), {
+          user,
+          video: id,
+          watched: new Date().toISOString(),
+        });
+        return ok();
+      }
+      const k = op as "likes" | "saved" | "follows" | "dismissed",
+        values = p[k] || [];
+      check(values.includes(id) || list.some((v) => v.id === id));
+      const next = values.includes(id)
+        ? values.filter((x) => x !== id)
+        : [id, ...values];
+      check(next.length <= 300, "Collection full. Remove an item first.");
+      if (await get("user_profiles", user))
+        await patch("user_profiles", user, { [k]: next });
+      else
+        await put(
+          "user_profiles",
+          user,
+          { user, ...defaults, [k]: next },
+          true,
+        );
+      return ok();
+    }
+    if (!u.isAdmin) return new Response(null, { status: 403 });
+    const table = field("table"),
+      editorial = field("editorial", 4000),
+      featured = form.has("featured");
+    switch (op) {
+      case "import":
+        await importURL(field("url"));
+        break;
+      case "refresh":
+        await refresh();
+        break;
+      case "moderate": {
+        check(
+          ["videos", "channels"].includes(table) &&
+            ["pending", "approved", "rejected", "archived", "remove"].includes(
+              status,
+            ),
+        );
+        const ids = all("id");
+        check(ids.length && ids.length <= 50);
+        for (const target of ids) {
+          const rowId = key(target);
+          if (status === "remove") {
+            check(
+              field("confirm") === "REMOVE" && table === "videos",
+              "Type REMOVE to confirm removal.",
+            );
+            await remove(table, rowId);
+            continue;
+          }
+          const old = await get<Video & { reviewed: boolean }>(table, rowId);
+          check(old);
+          const bulk = form.has("bulk");
+          const edit = bulk ? {} : { editorial, featured };
+          if (table === "channels") {
+            check(
+              !bulk && (status !== "approved" || editorial),
+              "Write a creator introduction first.",
+            );
+            await patch(table, rowId, { ...edit, status });
+            continue;
+          }
+          const tags = bulk ? old.tags : all("tags"),
+            cat = bulk ? old.category : category,
+            reviewed = bulk ? old.reviewed : form.has("reviewed");
+          check(
+            tags.length <= 100 &&
+              tags.every((t) => /^[a-z0-9-]{1,36}$/.test(t)),
+          );
+          if (status === "approved") {
+            check(
+              reviewed &&
+                old.available &&
+                old.embeddable &&
+                (bulk ? old.editorial : editorial),
+              "Review availability, write an introduction and confirm the video is human-made and not a Short.",
+            );
+            check(
+              (await get<Channel>("channels", key(old.channel)))?.status ===
+                "approved",
+              "Approve the creator first.",
+            );
+            check(
+              (await get<Category>("categories", cat))?.active,
+              "Select an active category.",
+            );
+            for (const tag of tags) {
+              const t = await get<Tag>("tags", tag);
+              check(
+                t?.active && t.category === cat,
+                "Choose active tags from this category.",
+              );
+            }
+          }
+          await patch(table, rowId, {
+            ...edit,
+            category: cat,
+            tags,
+            reviewed,
+            status,
+          });
+        }
+        break;
+      }
+      case "taxonomy": {
+        check(["categories", "tags"].includes(table) && name);
+        const slug =
+          id ||
+          name
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, "");
+        check(
+          /^[a-z0-9][a-z0-9-]{0,35}$/.test(slug),
+          "Use a short, unique name.",
+        );
+        const normalized = (s: string) =>
+          s.toLowerCase().replace(/[^a-z0-9]/g, "");
+        check(
+          !(await rows<Tag>(table)).some(
+            (t) => t.slug !== slug && normalized(t.name) === normalized(name),
+          ),
+          "Name already exists.",
+        );
+        if (table === "tags") check(await get("categories", category));
+        await put(
+          table,
+          slug,
+          {
+            name,
+            slug,
+            active: form.has("active"),
+            ...(table === "tags"
+              ? { category }
+              : {
+                  position: number(field("position"), 9999),
+                  description: field("description", 1000),
+                  icon: field("icon", 40),
+                }),
+          },
+          !id,
+        );
+        break;
+      }
+      case "resolve":
+        check(
+          ["reports", "submissions"].includes(table) &&
+            ["pending", "accepted", "rejected", "resolved"].includes(status),
+        );
+        await patch(table, id, { status, notes: field("notes", 2000) });
+        break;
+      case "settings":
+        await put("settings", "public", {
+          value: JSON.stringify(
+            Object.fromEntries(
+              Object.entries(settings).map(([k, v]) => [
+                k,
+                typeof v === "boolean" ? form.has(k) : number(field(k)),
+              ]),
+            ),
+          ),
+        });
+        break;
+      default:
+        throw new InputError("Unknown action.");
+    }
+    invalidate();
+    return ok("", "Updated.");
+  } catch (e) {
+    const code = e instanceof AppwriteException ? e.code : 0;
+    return Response.json(
+      {
+        error:
+          e instanceof InputError
+            ? e.message
+            : code === 409
+              ? "Already exists or was submitted."
+              : code === 401
+                ? "Check your credentials or sign in again."
+                : code === 429
+                  ? "Try again later."
+                  : "Request failed. Check the fields and service configuration.",
+      },
+      { status: 400 },
+    );
+  }
+}
