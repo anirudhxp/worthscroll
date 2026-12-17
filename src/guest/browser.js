@@ -1,6 +1,10 @@
+import { bindRandomCategory } from "../lib/random-category";
+import { bindBanner } from "../lib/banner";
 import { duration, date } from "../lib/model";
 
 const find = (selector) => document.querySelector(selector);
+bindRandomCategory();
+if (find(".homeBanner")) bindBanner();
 const close = () => document.body.classList.remove("open");
 find(".menu").onclick = () =>
   document.body.classList.toggle(
@@ -35,20 +39,18 @@ function randomStart(key, length) {
   }
   return index;
 }
-const picks = [
-  find(".hero .slide"),
-  ...Array.from(
-    document.querySelectorAll("template[data-pick]"),
-    (t) => t.content.firstElementChild,
-  ),
-];
+const track = find(".pickTrack");
+const picks = Array.from(track?.children ?? []);
 let current = 0;
 function showPick(index) {
-  if (current !== index) picks[current].replaceWith(picks[index]);
+  if (current !== index)
+    track.replaceChildren(...picks.slice(index), ...picks.slice(0, index));
   current = index;
   document
-    .querySelectorAll(".dot")
-    .forEach((dot, i) => dot.classList.toggle("chosen", i === current));
+    .querySelectorAll(".pager .dot")
+    .forEach((dot, i) =>
+      dot.setAttribute("aria-current", String(i === current)),
+    );
 }
 if (picks.length > 1) {
   showPick(randomStart("ws:featured", picks.length));

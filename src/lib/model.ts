@@ -54,12 +54,32 @@ export const weights = {
   featured: 2,
   discovery: 1,
 };
+const defaultBanner = {
+  enabled: true,
+  message: "Seen a video worth sharing? Help others discover it.",
+  label: "Submit a video",
+  href: "/submit",
+};
+
+export function validBannerLink(href: string) {
+  if (!href || /[\\\s]/.test(href)) return false;
+  if (href.startsWith("/")) return !href.startsWith("//");
+  if (!/^https:\/\//i.test(href)) return false;
+  try {
+    const url = new URL(href);
+    return !!url.hostname && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 export const settings = {
   ...weights,
   hero: true,
   latest: true,
   maintenance: false,
   sync: true,
+  banner: defaultBanner,
 };
 export type Catalog = {
   videos: Video[];

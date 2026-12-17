@@ -1,11 +1,6 @@
+import { appearanceScript } from "../lib/banner";
 import { renderToStaticMarkup } from "react-dom/server";
-import {
-  CaretLeftIcon,
-  CaretRightIcon,
-  MoonIcon,
-  SunIcon,
-  ListIcon,
-} from "@phosphor-icons/react/ssr";
+import { MoonIcon, SunIcon, ListIcon } from "@phosphor-icons/react/ssr";
 import { BrowseView, type BrowseUI, type ViewData } from "../app/browse-view";
 import { CardSkeletons } from "../app/skeletons";
 import NotFound from "../app/not-found";
@@ -47,36 +42,6 @@ const ui: BrowseUI = {
     </button>
   ),
   SidebarBackdrop: () => <button aria-label="Close sidebar" className="veil" />,
-  Slides({ children }) {
-    return (
-      <section className="hero" aria-label="Featured videos">
-        {children[0]}
-        {children.slice(1).map((child, i) => (
-          <template data-pick key={i}>
-            {child}
-          </template>
-        ))}
-        {children.length > 1 && (
-          <div className="pager">
-            <button data-step="-1" aria-label="Previous pick">
-              <CaretLeftIcon weight="bold" />
-            </button>
-            {children.map((_, i) => (
-              <button
-                key={i}
-                className={i ? "dot" : "dot chosen"}
-                aria-label={"Show pick " + (i + 1)}
-                data-index={i}
-              />
-            ))}
-            <button data-step="1" aria-label="Next pick">
-              <CaretRightIcon weight="bold" />
-            </button>
-          </div>
-        )}
-      </section>
-    );
-  },
   Player: ({ id }) => (
     <div>
       <iframe
@@ -137,8 +102,7 @@ export function render(view: ViewData | null) {
             <link rel="icon" href="/icon.svg" />
             <script
               dangerouslySetInnerHTML={{
-                __html:
-                  "try{if(localStorage.theme==='light')document.documentElement.dataset.theme='light'}catch{}",
+                __html: appearanceScript,
               }}
             />
             <link rel="stylesheet" href={"/reader.css?v=" + ASSET_VERSION} />

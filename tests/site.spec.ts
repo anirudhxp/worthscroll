@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { render } from "../src/generated/reader.cjs";
 import Loading from "../src/app/loading-view";
 import { test, expect } from "@playwright/test";
 import { recommend, defaults, settings } from "../src/lib/model";
@@ -48,11 +49,14 @@ test("browse, search, view and restrict access", async ({ page, request }) => {
   expect(result.items[0]).not.toHaveProperty("description");
   expect((await request.get("/api/feed?cursor=invalid")).status()).toBe(400);
   await expect(page.locator("article")).toHaveCount(13);
-  const first = await page.locator(".hero h1").innerText();
+  const picks = page.locator(".pickTrack .slide:visible .title");
+  await expect(picks).toHaveCount(2);
+  const [first, second] = await picks.allTextContents();
+  expect(first).not.toBe(second);
   await page.getByLabel("Next pick").click();
-  await expect(page.locator(".hero h1")).not.toHaveText(first);
+  await expect(picks.first()).toHaveText(second);
   await page.getByLabel("Previous pick").click();
-  await expect(page.locator(".hero h1")).toHaveText(first);
+  await expect(picks).toHaveText([first, second]);
   await page.locator("#q").fill("black holes");
   await page.locator("#q").press("Enter");
   await expect(page.locator("article")).toHaveCount(1);
@@ -73,15 +77,25 @@ for (const width of [1440, 820, 375])
     await page.setViewportSize({ width, height: 920 });
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/", { waitUntil: "domcontentloaded" });
+    const visible = page.locator(".pickTrack .slide:visible");
     await page
-      .locator(".thumb img")
-      .evaluateAll((imgs) =>
+      .locator(
+        ".pickTrack .slide:visible .thumb img, .gridVideos article:nth-child(-n+3) .thumb img",
+      )
+      .evaluateAll((images) =>
         Promise.all(
-          imgs
-            .slice(0, 3)
-            .map((i) => (i as HTMLImageElement).decode().catch(() => null)),
+          images.map((image) =>
+            (image as HTMLImageElement).decode().catch(() => null),
+          ),
         ),
       );
+    await expect(visible).toHaveCount(width <= 740 ? 1 : 2);
+    const sizes = await visible
+      .locator(".thumb")
+      .evaluateAll((items) =>
+        items.map((el) => el.clientWidth / el.clientHeight),
+      );
+    for (const ratio of sizes) expect(ratio).toBeCloseTo(16 / 9, 1);
     await page.screenshot({ path: "test-results/" + width + ".jpg" });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -141,9 +155,11 @@ test("loading placeholders match the responsive video grid", async ({
     await expect(
       page.locator(".skeletonCard:visible .skeletonLine:visible"),
     ).toHaveCount(count * 3);
+    const picks = width <= 740 ? 1 : 2;
+    await expect(page.locator(".skeletonHero:visible")).toHaveCount(picks);
     await expect(
-      page.locator(".skeletonHero .skeletonLine:visible"),
-    ).toHaveCount(4);
+      page.locator(".pickTrack .cardInfo .skeletonLine:visible"),
+    ).toHaveCount(picks * 3);
     await expect(page.locator(".skeletonLine").first()).toHaveCSS(
       "animation-name",
       "none",
@@ -157,7 +173,7 @@ test("loading placeholders match the responsive video grid", async ({
         .locator(".thumb")
         .first()
         .evaluate((el) => getComputedStyle(el).backgroundColor);
-      await expect(page.locator(".skeletonHero")).toHaveCSS(
+      await expect(page.locator(".skeletonHero").first()).toHaveCSS(
         "background-color",
         color,
       );
@@ -173,7 +189,7 @@ test("guest refresh rotates picks and recommendations without changing the recen
     if (request.url().includes("/api/feed")) loads++;
   });
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  const hero = page.locator(".hero .primary");
+  const hero = page.locator(".hero .thumb").first();
   const initial = await hero.getAttribute("href");
   const recent = await page.locator("article .title").allTextContents();
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -224,4 +240,130 @@ test("missing pages share the themed 404 and offer a route home", async ({
     360,
   );
   await page.screenshot({ path: "test-results/missing.jpg" });
+});
+
+test("a guest can hide the homepage announcement until local midnight", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 17, 23, 59));
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const banner = page.getByRole("region", { name: "Announcement" });
+  await expect(
+    banner.getByRole("link", { name: "Submit a video" }),
+  ).toHaveAttribute("href", "/submit");
+  await banner
+    .getByRole("button", { name: "Dismiss announcement for today" })
+    .click();
+  await expect(banner).toBeHidden();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(banner).toBeHidden();
+  await page.clock.setFixedTime(new Date(2026, 11, 18, 0, 1));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(banner).toBeVisible();
+  await banner.getByRole("link").click();
+  await expect(page).toHaveURL(/\/submit$/);
+  await expect(banner).toHaveCount(0);
+});
+
+test("one pick uses the full row and two only need controls on mobile", async ({
+  page,
+}) => {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  for (const count of [1, 2]) {
+    const markup = render({
+      parts: [],
+      query: {},
+      current: 1,
+      preview: true,
+      data: { ...sample, picks: sample.videos.slice(0, count) },
+    });
+    await page.route(
+      "**/pick-preview",
+      (route) => route.fulfill({ contentType: "text/html", body: markup! }),
+      { times: 1 },
+    );
+    await page.goto("/pick-preview", { waitUntil: "domcontentloaded" });
+    for (const width of [1440, 375]) {
+      await page.setViewportSize({ width, height: 920 });
+      await expect(page.locator(".slide:visible")).toHaveCount(
+        width === 375 ? 1 : count,
+      );
+      await expect(page.locator(".pager:visible")).toHaveCount(
+        width === 375 && count === 2 ? 1 : 0,
+      );
+      if (count === 1)
+        expect(
+          await page
+            .locator(".slide")
+            .evaluate((el) => el.clientWidth === el.parentElement!.clientWidth),
+        ).toBe(true);
+    }
+  }
+});
+
+test("sidebar dice opens another active category without loading the icon picker", async ({
+  page,
+}) => {
+  await page.goto("/category/science", { waitUntil: "domcontentloaded" });
+  const choices = await page
+    .locator('aside a[href^="/category/"]:not([aria-current="page"])')
+    .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  expect(choices).not.toContain("/category/science");
+  await expect(page.locator('symbol[id^="category-"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "Random category" }).click();
+  await page.waitForURL((url) => choices.includes(url.pathname));
+  await expect(page.locator('aside a[aria-current="page"]')).toHaveAttribute(
+    "href",
+    new URL(page.url()).pathname,
+  );
+});
+
+test("video filters apply and clear without losing the search", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await page.goto("/search?q=wildlife", { waitUntil: "domcontentloaded" });
+  const panel = page.locator(".videoFilters");
+  const toggle = panel.locator("summary");
+  await toggle.click();
+  await expect(page.locator("input[name=q]")).toHaveCount(1);
+  await panel.getByLabel("Category").selectOption("nature");
+  await panel.getByLabel("Creator", { exact: true }).selectOption("Netflix");
+  await panel.getByLabel("Published since").fill("2019-01-01");
+  await panel.getByLabel("Sort by").selectOption("new");
+  await panel.getByRole("button", { name: "Apply filters" }).click();
+  await expect(
+    page.locator(".appliedFilters a:not(.clearFilters)"),
+  ).toHaveCount(4);
+  await expect(page.locator("article")).toHaveCount(1);
+  await expect(page.locator("#q")).toHaveValue("wildlife");
+  await toggle.click();
+  await expect(panel.getByLabel("Sort by")).toHaveValue("new");
+  await page
+    .locator(".videoTools")
+    .screenshot({ path: "test-results/filters.jpg" });
+  await page.getByRole("link", { name: /Remove creator filter/ }).click();
+  await expect(page.locator("article")).toHaveCount(2);
+  expect(new URL(page.url()).searchParams.has("creator")).toBe(false);
+  await page.getByRole("link", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/search\?q=wildlife$/);
+  await expect(page.locator(".appliedFilters")).toHaveCount(0);
+  await page.goto("/category/nature", { waitUntil: "domcontentloaded" });
+  await toggle.click();
+  await expect(panel.getByLabel("Category")).toHaveValue("nature");
+  await expect(page).toHaveURL(/\/category\/nature$/);
+  for (const width of [1100, 375]) {
+    await page.setViewportSize({ width, height: 850 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    await page
+      .locator(".videoTools")
+      .screenshot({ path: "test-results/filters-" + width + ".jpg" });
+  }
+  await panel.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page).toHaveURL(/\/search\?.*category=nature/);
+  await page.locator("#q").fill("planet");
+  await page.locator("#q").press("Enter");
+  await expect(page).toHaveURL(/q=planet.*category=nature/);
 });

@@ -1,3 +1,4 @@
+import { appearanceScript } from "@/lib/banner";
 import { ToastHost } from "./toast";
 import "./globals.css";
 export const metadata = {
@@ -23,8 +24,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <body>
         <script
           dangerouslySetInnerHTML={{
-            __html:
-              "try{document.documentElement.dataset.theme=localStorage.theme==='light'?'light':'dark'}catch{}",
+            __html: appearanceScript,
           }}
         />
         {children}

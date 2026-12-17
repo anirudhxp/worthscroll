@@ -3,7 +3,7 @@ import { Query } from "node-appwrite";
 import { preferenceHash } from "@/lib/db";
 import { Select } from "@/app/select";
 import { PreferenceTabs } from "./preferences";
-import { icons } from "./shell";
+import { categoryIcon } from "./category-icons";
 import {
   CheckCircleIcon,
   ArrowUpRightIcon,
@@ -265,8 +265,7 @@ export async function Other({
                 <legend>Categories</legend>
                 <div className="choices">
                   {data.categories.map((c) => {
-                    const Icon =
-                      icons[c.icon as keyof typeof icons] || icons.Hash;
+                    const Icon = categoryIcon(c.icon);
                     return (
                       <label key={c.slug}>
                         <input

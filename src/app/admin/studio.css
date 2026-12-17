@@ -387,8 +387,18 @@
 .weights input {
   width: 90px;
 }
+.bannerSettings,
 .studioSettings > .btn {
   grid-column: 1/-1;
+}
+.studio .bannerSettings .stack {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+.bannerSettings .stack label:first-child {
+  grid-column: 1/-1;
+}
+@media (max-width: 600px) {
+  .studio .bannerSettings .stack { grid-template-columns: minmax(0, 1fr); }
 }
 .syncRow {
   justify-content: space-between;
@@ -548,4 +558,89 @@
   .studio summary > small {
     display: none;
   }
+}
+
+.iconField {
+  display: grid;
+  gap: 7px;
+}
+.iconTrigger,
+.iconField > .row .icon {
+  display: flex;
+  align-items: center;
+  height: 46px;
+  background: var(--soft);
+  border-radius: var(--radius-md);
+}
+.iconField > .row .icon {
+  width: 46px;
+}
+.iconTrigger {
+  flex: 1;
+  padding-inline: 16px;
+  gap: 12px;
+}
+.iconTrigger svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.iconDialog {
+  margin: auto;
+  width: min(650px, 94vw);
+  height: min(640px, 85dvh);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: var(--radius-md);
+  padding: 16px clamp(12px, 3vw, 22px);
+}
+.iconDialog[open] {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 14px;
+}
+.iconDialog::backdrop {
+  background: #090b10a6;
+}
+.iconDialog .row {
+  justify-content: space-between;
+  font-size: 19px;
+}
+.iconResults {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+}
+.iconResults h3 {
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.iconTiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(84px, 100%), 1fr));
+  gap: 8px;
+  margin-bottom: 22px;
+}
+.iconTiles button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--soft);
+  border-radius: var(--radius-md);
+  padding: 9px 4px;
+  min-height: 80px;
+  font-size: 12px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.iconTiles button:hover,
+.iconTiles [aria-pressed="true"],
+.iconField > .row button:hover {
+  background: var(--peach);
+  color: var(--accent);
+}
+.iconTiles [aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px currentColor;
 }

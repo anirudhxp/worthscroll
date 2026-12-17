@@ -18,7 +18,10 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     measure = false;
   const fixtures = Array.from({ length: 250 }, (_, i) => ({
     id: "fixture" + String(i).padStart(4, "0"),
-    title: "Example " + i,
+    title:
+      "Example " +
+      i +
+      " with a very long title that wraps across multiple lines",
     channel: "fixture",
     category: "science",
     published: "2026-01-01",
@@ -41,6 +44,7 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     limit: number;
     filters: { method: string; attribute: string; values: string[] }[];
   }[] = [];
+  let storedSettings: { value: string } | undefined;
   const writes: Record<string, string>[] = [];
   const server = createServer(async (req, res) => {
     const path = req.url!.split("?")[0];
@@ -94,6 +98,8 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
       req.method === "PUT" ||
       req.method === "PATCH"
     ) {
+      if (path.endsWith("/settings/rows/public"))
+        storedSettings = JSON.parse(raw).data;
       writes.push(JSON.parse(raw).data);
       return send({});
     }
@@ -104,6 +110,8 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
       !path.includes("watch_history")
     )
       count++;
+    if (path.endsWith("/settings/rows/public") && storedSettings)
+      return send(storedSettings);
     if (path.includes("/videos/rows/")) return send(fixtures[14]);
     if (path.includes("/channels/rows/"))
       return send({
@@ -160,7 +168,9 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
         });
       }
       if (table === "channels" && ids.includes("fixture"))
-        return send({ rows: [{ id: "fixture", name: "Fixture", avatar: "" }] });
+        return send({
+          rows: [{ id: "fixture", name: "Fixture", avatar: "/icon.svg" }],
+        });
     }
     if (path.endsWith("/watch_history/rows")) {
       historyReads++;
@@ -273,7 +283,28 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     verified = false;
     expect((await submit("settings")).status()).toBe(403);
     verified = true;
-    const update = await submit("settings", { latest: "on", follow: "5" });
+    const announcement = {
+      bannerEnabled: "on",
+      bannerMessage: "Help keep WorthScroll free.",
+      bannerLabel: "Support WorthScroll",
+      bannerHref: "https://example.org/support",
+    };
+    for (const bannerHref of [
+      "javascript:alert(1)",
+      "//example.org",
+      "/\\example.org",
+      "http://example.org",
+    ]) {
+      expect(
+        (await submit("settings", { ...announcement, bannerHref })).status(),
+      ).toBe(400);
+    }
+    const update = await submit("settings", {
+      latest: "on",
+      follow: "5",
+      hero: "on",
+      ...announcement,
+    });
     expect(update.ok(), await update.text()).toBe(true);
     expect(JSON.parse(writes[1].value)).toMatchObject({
       latest: true,
@@ -295,9 +326,27 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     measure = true;
     await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
     await expect(page.locator("article")).toHaveCount(24);
+    const picks = page.locator(".hero .slide:visible .title");
+    await expect(picks).toHaveCount(2);
+    const secondPick = await picks.nth(1).innerText();
+    await page.getByLabel("Next pick").click();
+    await expect(picks.first()).toHaveText(secondPick);
+    const avatarSizes = await page
+      .locator(".cardInfo img.avatar:visible")
+      .evaluateAll((images) =>
+        images.map((el) => [el.clientWidth, el.clientHeight]),
+      );
+    expect(avatarSizes.length).toBeGreaterThan(2);
+    for (const [width, height] of avatarSizes) expect(width).toBe(height);
     expect(measuredVideos).toBe(14);
     expect(count).toBeLessThanOrEqual(5);
     expect(historyReads).toBe(priorReads);
+    const banner = page.getByRole("region", { name: "Announcement" });
+    await expect(
+      banner.getByRole("link", { name: announcement.bannerLabel }),
+    ).toHaveAttribute("href", announcement.bannerHref);
+    await banner.getByRole("button").click();
+    await expect(banner).toBeHidden();
     const first = count;
     await page
       .getByRole("button", { name: "Load more" })
@@ -356,12 +405,58 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     expect(requests.every((r) => r.limit >= 1 && r.limit <= 24)).toBe(true);
     await page.screenshot({ path: "test-results/studio.jpg" });
     await page.getByRole("link", { name: "Settings" }).click();
+    await expect(page.getByLabel("Button text")).toHaveValue(
+      announcement.bannerLabel,
+    );
+    await page.getByLabel("Show on homepage").uncheck();
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("status")).toHaveText("Settings saved.");
     await page.getByLabel("Dismiss notification").click();
+    expect(JSON.parse(storedSettings!.value).banner).toMatchObject({
+      enabled: false,
+      href: announcement.bannerHref,
+    });
+    const homeAfterDisable = await request.get(origin + "/");
+    expect(await homeAfterDisable.text()).not.toContain("homeBanner");
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(origin + "/admin?tab=categories&edit=science");
     await expect(page.locator("#record input[name=name]")).toBeVisible();
+    const record = page.locator("#record");
+    const value = record.locator('input[name="icon"]');
+    await expect(value).toHaveValue("Atom");
+    await record.getByRole("button", { name: "Choose a random icon" }).click();
+    await expect(value).not.toHaveValue("Atom");
+    await record.getByRole("button", { name: /Choose category icon/ }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator(".iconTiles button")).toHaveCount(180);
+    await page.screenshot({ path: "test-results/icons.jpg" });
+    const iconSearch = dialog.getByRole("searchbox");
+    await iconSearch.fill("chess");
+    await expect(
+      dialog.getByRole("button", { name: "Checkerboard" }),
+    ).toBeVisible();
+    await iconSearch.fill('<i class="ph ph-cooking-pot"></i>');
+    await expect(dialog.locator(".iconTiles button")).toHaveText("Cooking Pot");
+    await iconSearch.press("Enter");
+    await expect(dialog).toBeHidden();
+    await expect(value).toHaveValue("CookingPot");
+    await expect(page.locator('#new input[name="icon"]')).toHaveValue("Hash");
+    await record.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("status")).toHaveText("Catalog updated.");
+    expect(writes.at(-1)).toMatchObject({
+      icon: "CookingPot",
+      slug: "science",
+    });
+    expect(
+      (
+        await submit("taxonomy", {
+          table: "categories",
+          id: "science",
+          name: "Science",
+          icon: "<script>",
+        })
+      ).ok(),
+    ).toBe(false);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(375);

@@ -4,7 +4,7 @@ import { defaults, type Profile } from "@/lib/model";
 import { cards, viewData } from "@/lib/feed";
 import { Other } from "./other";
 import { BrowseView } from "./browse-view";
-import { Form, Slides, Player, Menu, Theme, SidebarBackdrop } from "./controls";
+import { Form, Player, Menu, Theme, SidebarBackdrop } from "./controls";
 import Link from "./link";
 import { VideoFeed } from "./feed";
 export async function Browse({
@@ -45,7 +45,6 @@ export async function Browse({
       {...{ u, p, history, initial, notFound }}
       ui={{
         Form,
-        Slides,
         Player,
         Menu,
         Theme,

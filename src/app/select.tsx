@@ -6,7 +6,6 @@ import {
   SortAscendingIcon,
   PaletteIcon,
   SquaresFourIcon,
-  ShapesIcon,
   ListChecksIcon,
 } from "@phosphor-icons/react/ssr";
 
@@ -16,7 +15,6 @@ const icons: Record<string, typeof TagIcon> = {
   sort: SortAscendingIcon,
   theme: PaletteIcon,
   display: SquaresFourIcon,
-  icon: ShapesIcon,
   status: ListChecksIcon,
 };
 

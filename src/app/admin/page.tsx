@@ -17,7 +17,8 @@ import {
 import { duration, type Video, type Category, type Channel } from "@/lib/model";
 import { uploads } from "@/lib/youtube";
 import { Form, Player } from "../controls";
-import { icons } from "../shell";
+import { CategorySymbols } from "../category-icons";
+import { IconPicker } from "./icon-picker";
 import {
   sections,
   href,
@@ -318,15 +319,7 @@ export default async function Admin({
               defaultValue={(t as Category)?.description}
               placeholder="Description"
             />
-            <Select
-              aria-label="Icon"
-              name="icon"
-              defaultValue={(t as Category)?.icon}
-            >
-              {Object.keys(icons).map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </Select>
+            <IconPicker initial={(t as Category)?.icon} />
           </>
         ) : (
           category((t as Tag)?.category)
@@ -480,6 +473,7 @@ export default async function Admin({
       theme={p.theme}
       counts={counts}
     >
+      {tab === "categories" && <CategorySymbols />}
       {stats && <Overview stats={stats} activity={activity.slice(0, 8)} />}
       {media && (
         <section className="studioBox importBox" id="import">
@@ -731,6 +725,48 @@ export default async function Admin({
                     ),
                 )}
               </div>
+            </section>
+            <section className="studioBox bannerSettings">
+              <h2>Homepage banner</h2>
+              <label>
+                <input
+                  type="checkbox"
+                  name="bannerEnabled"
+                  defaultChecked={settings.banner.enabled}
+                />
+                Show on homepage
+              </label>
+              <div className="stack">
+                <label>
+                  Message
+                  <input
+                    name="bannerMessage"
+                    maxLength={160}
+                    defaultValue={settings.banner.message}
+                  />
+                </label>
+                <label>
+                  Button text
+                  <input
+                    name="bannerLabel"
+                    maxLength={32}
+                    defaultValue={settings.banner.label}
+                  />
+                </label>
+                <label>
+                  Button link
+                  <input
+                    name="bannerHref"
+                    maxLength={512}
+                    placeholder="/submit or https://…"
+                    defaultValue={settings.banner.href}
+                  />
+                </label>
+              </div>
+              <small>
+                Visitors can dismiss the banner until the next day. Use a site
+                path like /submit or an HTTPS link.
+              </small>
             </section>
             {save}
           </Form>

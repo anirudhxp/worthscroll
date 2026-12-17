@@ -1,23 +1,23 @@
-import { Select } from "@/app/select";
+import { Featured } from "./featured";
+import { VideoFilters } from "./video-filters";
 // Serve creator images directly from the YouTube CDN without an optimization proxy.
 /* eslint-disable @next/next/no-img-element */
 
 import {
   BookmarkSimpleIcon,
+  MegaphoneSimpleIcon,
   PlayIcon,
   HeartIcon,
   ArrowUpRightIcon,
-  SparkleIcon,
   CaretRightIcon,
-  ClockIcon,
   FlagIcon,
   XIcon,
-  SlidersHorizontalIcon,
 } from "@phosphor-icons/react/ssr";
 import type { viewer } from "@/lib/db";
 import {
   type Profile,
   recommend,
+  validBannerLink,
   duration,
   type Video,
   type Channel,
@@ -43,7 +43,6 @@ export type BrowseUI = {
   Theme: Controls["Theme"];
   SidebarBackdrop: Controls["SidebarBackdrop"];
   Form: Controls["Form"];
-  Slides: Controls["Slides"];
   Player: Controls["Player"];
   VideoFeed?: typeof import("./feed").VideoFeed;
   More?: React.ComponentType<{ cursor: string }>;
@@ -77,10 +76,10 @@ export function BrowseView({
   fallback?: React.ReactNode;
   initial?: import("@/lib/feed").FeedCard[];
 }) {
-  const { Link, Form, Slides, Player, VideoFeed, More } = ui;
+  const { Link, Form, Player, VideoFeed, More } = ui;
   const [page = "", id] = parts,
     path = "/" + parts.join("/");
-  const { q = "", sort = "", creator = "", since = "" } = query;
+  const { q = "" } = query;
   function pager() {
     const url = (n: number) =>
       path + "?" + new URLSearchParams({ ...query, page: String(n) });
@@ -254,96 +253,79 @@ export function BrowseView({
       new Map(list.map((r) => [r.v.id, r.reason])),
     );
   }
-  function filters() {
-    return (
-      <form className="row filters" action="/search">
-        <input
-          name="q"
-          placeholder="Search"
-          aria-label="Search"
-          defaultValue={q}
-        />
-        <Select
-          aria-label="Category"
-          name="category"
-          defaultValue={query.category}
-        >
-          <option value="">All categories</option>
-          {categories.map((c) => (
-            <option key={c.slug} value={c.slug}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
-        <Select aria-label="Creator" name="creator" defaultValue={creator}>
-          <option value="">All creators</option>
-          {channels.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
-        <Link href="/creators">Find a creator</Link>
-        <label>
-          Since <input type="date" name="since" defaultValue={since} />
-        </label>
-        <Select name="sort" aria-label="Sort by" defaultValue={sort}>
-          <option value="">Relevance on page</option>
-          <option value="new">Newest</option>
-          <option value="added">Recently added</option>
-        </Select>
-        <button className="btn primary">Apply</button>
-      </form>
-    );
-  }
   function body() {
     if (config.maintenance) return <h1>Back soon for more discoveries.</h1>;
     if (!page) {
       const picks = data.picks || [];
+      const { banner } = config;
       return (
         <>
-          {config.hero && picks.length > 0 && (
-            <Slides>
-              {picks.map((v, i) => (
-                <div
-                  key={v.id}
-                  className="slide"
-                  style={{
-                    backgroundImage:
-                      'url("' +
-                      (preview && !i ? "/peak.jpg" : v.thumbnail) +
-                      '")',
-                  }}
+          {banner?.enabled &&
+            banner.message &&
+            banner.label &&
+            validBannerLink(banner.href) && (
+              <section className="homeBanner" aria-label="Announcement">
+                <MegaphoneSimpleIcon
+                  size={22}
+                  weight="duotone"
+                  aria-hidden="true"
+                />
+                <p>{banner.message}</p>
+                <a className="btn primary" href={banner.href}>
+                  {banner.label}
+                </a>
+                <button
+                  className="icon"
+                  type="button"
+                  data-hide-banner
+                  aria-label="Dismiss announcement for today"
+                  title="Dismiss for today"
                 >
-                  <div className="feature">
-                    <strong>
-                      <SparkleIcon weight="fill" size={18} /> Editor’s pick
-                    </strong>
-                    <h1>
-                      {preview && !i ? "Our Planet: One Planet" : v.title}
-                    </h1>
-                    <div className="meta">
-                      {avatar(channel(v))}
-                      <Link href={"/creator/" + v.channel}>
-                        {channel(v).name}
+                  <XIcon size={18} />
+                </button>
+              </section>
+            )}
+          {config.hero && picks.length > 0 && (
+            <Featured>
+              {picks.map((v, i) => {
+                const c = channel(v),
+                  title = preview && !i ? "Our Planet: One Planet" : v.title;
+                return (
+                  <div key={v.id} className="slide">
+                    <Link
+                      className="thumb"
+                      href={"/watch/" + v.id}
+                      aria-label={"Watch " + title}
+                    >
+                      <img
+                        alt=""
+                        loading="lazy"
+                        src={preview && !i ? "/peak.jpg" : v.thumbnail}
+                      />
+                      <span>{duration(v.seconds)}</span>
+                      <div className="playPick">
+                        <PlayIcon weight="fill" size={18} /> Watch now
+                      </div>
+                    </Link>
+                    <div className="cardInfo">
+                      <Link href={"/creator/" + c.id} aria-label={c.name}>
+                        {avatar(c)}
                       </Link>
-                      <b>·</b>
-                      {category(v)}
-                      <b>·</b>
-                      <ClockIcon size={17} />
-                      {duration(v.seconds)}
-                    </div>
-                    <div className="row">
-                      <Link className="btn primary" href={"/watch/" + v.id}>
-                        <PlayIcon size={18} weight="fill" />
-                        Watch now
-                      </Link>
+                      <div className="min-w-0">
+                        <Link className="title" href={"/watch/" + v.id}>
+                          {title}
+                        </Link>
+                        <small>
+                          <Link href={"/creator/" + c.id}>{c.name}</Link>{" "}
+                          <b>·</b> {category(v)}
+                        </small>
+                      </div>
                       {toggle("saved", v.id, true)}
                     </div>
                   </div>
-                </div>
-              ))}
-            </Slides>
+                );
+              })}
+            </Featured>
           )}
           {u && p.personal && (
             <>
@@ -474,46 +456,33 @@ export function BrowseView({
       );
     }
     if (["category", "explore", "search"].includes(page)) {
-      if (page === "category" && !categories.some((c) => c.slug === id))
-        return notFound();
-      const cat = page === "category" ? id : query.category;
-      if (data.feed)
-        return (
-          <>
-            <h1>
-              {page === "category"
-                ? categories.find((c) => c.slug === cat)?.name
-                : "Explore"}
-            </h1>
-            <Link
-              className="btn mb-6"
-              href={cat ? "/search?category=" + cat : "/search"}
-            >
-              <SlidersHorizontalIcon />
-              Filters
-            </Link>
-            {feed()}
-          </>
-        );
+      const currentCategory =
+        page === "category" ? categories.find((c) => c.slug === id) : undefined;
+      if (page === "category" && !currentCategory) return notFound();
       return (
         <>
-          <h1>
-            {page === "category"
-              ? categories.find((c) => c.slug === cat)?.name
-              : q
-                ? "Results for “" + q + "”"
-                : "Explore"}
-          </h1>
-          {page === "category" ? (
-            <Link className="btn mb-6" href={"/search?category=" + id}>
-              <SlidersHorizontalIcon />
-              Filters
-            </Link>
+          <VideoFilters
+            Link={Link}
+            query={query}
+            categories={categories}
+            channels={channels}
+            currentCategory={currentCategory}
+            searchPage={page === "search"}
+          />
+          {data.feed ? (
+            feed()
           ) : (
-            filters()
+            <>
+              {videos.length ? (
+                grid(videos)
+              ) : (
+                <div className="empty">
+                  No videos match. Try a different search or fewer filters.
+                </div>
+              )}
+              {pager()}
+            </>
           )}
-          {grid(videos)}
-          {pager()}
         </>
       );
     }

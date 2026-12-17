@@ -7,15 +7,7 @@ import {
   HeartIcon,
   ClockCounterClockwiseIcon,
   PlusCircleIcon,
-  AtomIcon,
-  CpuIcon,
-  PenNibIcon,
-  LeafIcon,
-  GlobeIcon,
-  BankIcon,
-  MusicNotesIcon,
-  BookOpenIcon,
-  HashIcon,
+  DiceFiveIcon,
   MagnifyingGlassIcon,
   UserCircleIcon,
   GearIcon,
@@ -26,17 +18,7 @@ import {
 
 import type { Category } from "@/lib/model";
 import type { viewer } from "@/lib/db";
-export const icons = {
-  Atom: AtomIcon,
-  Cpu: CpuIcon,
-  PenNib: PenNibIcon,
-  Leaf: LeafIcon,
-  Globe: GlobeIcon,
-  Bank: BankIcon,
-  MusicNotes: MusicNotesIcon,
-  BookOpen: BookOpenIcon,
-  Hash: HashIcon,
-};
+import { categoryIcon } from "./category-icons";
 export function Shell({
   ui,
   preview,
@@ -91,7 +73,7 @@ export function Shell({
             WorthScroll
           </Link>
         </div>
-        <form action="/search" className="searchBox">
+        <form id="siteSearch" action="/search" className="searchBox">
           <button aria-label="Search">
             <MagnifyingGlassIcon size={21} />
           </button>
@@ -125,13 +107,22 @@ export function Shell({
           {item("/liked", "Liked", HeartIcon)}
           {item("/history", "History", ClockCounterClockwiseIcon)}
           {item("/following", "Following", UserPlusIcon)}
-          <h3>Categories</h3>
+          <div className="categoryHeading">
+            <h3>Categories</h3>
+            {categories.some((c) => path !== "/category/" + c.slug) && (
+              <button
+                type="button"
+                className="icon"
+                aria-label="Random category"
+                title="Random category"
+                data-random-category
+              >
+                <DiceFiveIcon size={20} />
+              </button>
+            )}
+          </div>
           {categories.map((c) =>
-            item(
-              "/category/" + c.slug,
-              c.name,
-              icons[c.icon as keyof typeof icons] || HashIcon,
-            ),
+            item("/category/" + c.slug, c.name, categoryIcon(c.icon)),
           )}
           {item("/submit", "Submit a video", PlusCircleIcon)}
           {item("/about", "About", InfoIcon)}

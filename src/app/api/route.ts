@@ -1,3 +1,4 @@
+import { isCategoryIcon } from "@/lib/category-icons";
 import { clearLibraryCards } from "@/lib/listings";
 import { rotatePublicCache } from "@/lib/public-cache";
 import { Account, AppwriteException, ID, Query } from "node-appwrite";
@@ -34,6 +35,7 @@ import {
 import {
   defaults,
   settings,
+  validBannerLink,
   type Video,
   type Category,
   type Channel,
@@ -430,6 +432,9 @@ export async function POST(req: Request) {
       }
       case "taxonomy": {
         check(["categories", "tags"].includes(table) && name);
+        const icon = field("icon", 40) || "Hash";
+        if (table === "categories")
+          check(isCategoryIcon(icon), "Choose an icon from the list.");
         const slug =
           id ||
           name
@@ -466,7 +471,7 @@ export async function POST(req: Request) {
               : {
                   position: number(field("position"), 9999),
                   description: field("description", 1000),
-                  icon: field("icon", 40),
+                  icon,
                 }),
           },
           !id,
@@ -480,18 +485,39 @@ export async function POST(req: Request) {
         );
         await patch(table, id, { status, notes: field("notes", 2000) });
         break;
-      case "settings":
+      case "settings": {
+        const banner = {
+          enabled: form.has("bannerEnabled"),
+          message: field("bannerMessage", 160),
+          label: field("bannerLabel", 32),
+          href: field("bannerHref"),
+        };
+        if (banner.enabled) {
+          check(
+            banner.message && banner.label,
+            "Add a message and button label.",
+          );
+          check(
+            validBannerLink(banner.href),
+            "Use a site path like /submit or an HTTPS link.",
+          );
+        }
         await put("settings", "public", {
           value: JSON.stringify(
             Object.fromEntries(
               Object.entries(settings).map(([k, v]) => [
                 k,
-                typeof v === "boolean" ? form.has(k) : number(field(k)),
+                k === "banner"
+                  ? banner
+                  : typeof v === "boolean"
+                    ? form.has(k)
+                    : number(field(k)),
               ]),
             ),
           ),
         });
         break;
+      }
       default:
         throw new InputError("Unknown action.");
     }

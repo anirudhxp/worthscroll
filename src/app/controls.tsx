@@ -1,4 +1,6 @@
 "use client";
+import { bindRandomCategory } from "@/lib/random-category";
+import { bindBanner } from "@/lib/banner";
 import { notify } from "./toast";
 const confirmations: Record<string, string> = {
   import: "Draft imported for review.",
@@ -19,13 +21,7 @@ import {
   type FormEvent,
 } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import {
-  ListIcon,
-  SunIcon,
-  MoonIcon,
-  CaretRightIcon,
-  CaretLeftIcon,
-} from "@phosphor-icons/react";
+import { ListIcon, SunIcon, MoonIcon } from "@phosphor-icons/react";
 export function Form({
   op,
   id,
@@ -87,6 +83,10 @@ export function Form({
 }
 export function Menu() {
   const path = usePathname();
+  useEffect(bindRandomCategory, [path]);
+  useEffect(() => {
+    if (path === "/") return bindBanner();
+  }, [path]);
   useEffect(() => {
     document.body.classList.remove("open");
     function keys(e: KeyboardEvent) {
@@ -176,37 +176,6 @@ export function Theme({ theme }: { theme?: string }) {
     </button>
   );
 }
-export function Slides({ children }: { children: ReactNode[] }) {
-  const [i, set] = useState(0),
-    n = children.length;
-  return (
-    <section className="hero" aria-label="Featured videos">
-      {children[i % n]}
-      {n > 1 && (
-        <div className="pager">
-          <button
-            aria-label="Previous pick"
-            onClick={() => set((i + n - 1) % n)}
-          >
-            <CaretLeftIcon weight="bold" />
-          </button>
-          {children.map((_, j) => (
-            <button
-              className={"dot " + (i % n === j ? "chosen" : "")}
-              key={j}
-              aria-label={"Show pick " + (j + 1)}
-              onClick={() => set(j)}
-            />
-          ))}
-          <button aria-label="Next pick" onClick={() => set((i + 1) % n)}>
-            <CaretRightIcon weight="bold" />
-          </button>
-        </div>
-      )}
-    </section>
-  );
-}
-
 type YoutubeApi = {
   Player: new (
     frame: HTMLIFrameElement,
