@@ -6,6 +6,7 @@ import type { FeedCard } from "@/lib/feed";
 import { duration } from "@/lib/model";
 import { avatar, date } from "./card-meta";
 import { Form } from "./controls";
+import { CardSkeletons } from "./skeletons";
 import Link from "./link";
 
 export function VideoFeed({
@@ -132,6 +133,7 @@ export function VideoFeed({
             </article>
           );
         })}
+        {status === "loading" && <CardSkeletons />}
       </div>
       {next && (
         <button

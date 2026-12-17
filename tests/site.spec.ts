@@ -1,3 +1,6 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import Loading from "../src/app/loading";
 import { test, expect } from "@playwright/test";
 import { recommend, defaults, settings } from "../src/lib/model";
 import { sample } from "../src/lib/sample";
@@ -108,4 +111,49 @@ test("paged search and creator filtering", async ({ page }) => {
   await page.locator(".person").click();
   await page.getByRole("link", { name: "Filter videos" }).click();
   await expect(page.locator('select[name="creator"]')).toHaveValue("Netflix");
+});
+
+test("loading placeholders match the responsive video grid", async ({
+  page,
+}) => {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const markup = renderToStaticMarkup(createElement(Loading));
+  await page.evaluate((html) => {
+    document.body.innerHTML = html;
+    document.body.className = "closed";
+  }, markup);
+  for (const [width, count] of [
+    [375, 1],
+    [820, 2],
+    [1440, 3],
+    [1720, 4],
+  ]) {
+    await page.setViewportSize({ width, height: 920 });
+    await expect(page.locator(".skeletonCard:visible")).toHaveCount(count);
+    await expect(
+      page.locator(".skeletonCard:visible .skeletonLine:visible"),
+    ).toHaveCount(count * 3);
+    await expect(
+      page.locator(".skeletonHero .skeletonLine:visible"),
+    ).toHaveCount(4);
+    await expect(page.locator(".skeletonLine").first()).toHaveCSS(
+      "animation-name",
+      "none",
+    );
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate(
+        (value) => (document.documentElement.dataset.theme = value),
+        theme,
+      );
+      const color = await page
+        .locator(".thumb")
+        .first()
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
+      await expect(page.locator(".skeletonHero")).toHaveCSS(
+        "background-color",
+        color,
+      );
+    }
+  }
 });

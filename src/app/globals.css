@@ -278,6 +278,52 @@ main {
   background: #253339;
   color: white;
 }
+.skeletonHero,
+.skeletonCard .avatar,
+.skeletonLine {
+  background: var(--soft);
+}
+.skeletonHero {
+  display: flex;
+  align-items: center;
+}
+.skeletonHero .feature {
+  display: grid;
+  width: min(100%, 690px);
+  gap: 20px;
+}
+.skeletonLine {
+  min-height: 11px;
+  border-radius: var(--radius-md);
+}
+.skeletonHero .skeletonLine {
+  background: color-mix(in srgb, var(--ink) 9%, var(--soft));
+}
+.skeletonHeadline {
+  height: clamp(28px, 3vw, 46px);
+  width: 92%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeletonLine {
+    animation: skeletonPulse 1.6s ease-in-out infinite alternate;
+  }
+}
+@keyframes skeletonPulse {
+  to { opacity: 0.55; }
+}
+/* Match one row of the responsive grid, including compact mode. */
+@media (width < 1600px) {
+  .gridVideos:not(.compact) .skeletonCard:last-child { display: none; }
+}
+@media (width < 1200px) {
+  .skeletonCard:last-child { display: none; }
+}
+@media (max-width: 1150px) {
+  .skeletonCard:nth-last-child(-n+2) { display: none; }
+}
+@media (max-width: 600px) {
+  .skeletonCard:nth-last-child(-n+3) { display: none; }
+}
 .slide {
   background-size: cover;
   background-position: center 51%;
