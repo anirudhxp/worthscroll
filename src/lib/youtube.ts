@@ -183,12 +183,13 @@ export async function uploads(id: string, pageToken = "") {
 export async function refresh() {
   const cutoff = new Date(Date.now() - 14 * 86400000).toISOString();
   for (const table of ["videos", "channels"]) {
-    const list = await rows<Video | Channel>(table, [
+    const list = await rows<Video | Channel>(table, 50, [
+      Query.orderAsc("refreshed"),
       Query.lessThan("refreshed", cutoff),
       Query.select(["id", "$id"]),
     ]);
-    for (let j = 0; j < list.length; j += 50) {
-      const batch = list.slice(j, j + 50),
+    if (list.length) {
+      const batch = list,
         id = batch.map((x) => x.id).join(",");
       const { items } =
         table === "videos"

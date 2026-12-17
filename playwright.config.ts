@@ -8,6 +8,8 @@ const env = {
   APPWRITE_DATABASE: "test",
   SITE_URL: local,
   SYNC_SECRET: "",
+  UPSTASH_REDIS_REST_URL: "",
+  UPSTASH_REDIS_REST_TOKEN: "",
   YOUTUBE_KEY: "",
 };
 export default defineConfig({

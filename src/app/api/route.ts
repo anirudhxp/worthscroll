@@ -1,6 +1,9 @@
+import { clearLibraryCards } from "@/lib/listings";
+import { rotatePublicCache } from "@/lib/public-cache";
 import { Account, AppwriteException, ID, Query } from "node-appwrite";
 import { cookies } from "next/headers";
-import { revalidateTag } from "next/cache";
+import { feedWindow, publicVideo } from "@/lib/feed";
+import { revalidatePath, revalidateTag } from "next/cache";
 import {
   account,
   admin,
@@ -14,8 +17,15 @@ import {
   rows,
   patch,
   remove,
-  profile,
-  catalog,
+  readProfile,
+  saveProfile,
+  preferenceHash,
+  recordWatch,
+  forgetUser,
+  forgetProfile,
+  forgetHistory,
+  preferenceTags,
+  navigation,
   users,
   config,
   type Tag,
@@ -38,13 +48,27 @@ function limit(k: string, n: number) {
   limits.set(k, [...recent, now]);
 }
 const ok = (to = "", message = "") => Response.json({ to, message });
-const invalidate = () => revalidateTag("catalog", { expire: 0 });
+const conflict = () =>
+  Response.json(
+    { error: "Settings changed. Reload before saving again." },
+    { status: 409 },
+  );
+const invalidate = async () => {
+  clearLibraryCards();
+  await rotatePublicCache();
+  revalidateTag("catalog", { expire: 0 });
+  revalidatePath("/landing/home");
+};
 async function erase(user: string, table: string) {
-  for (const r of await rows<{ $id: string }>(table, [
-    ...mine(user),
-    Query.select(["$id"]),
-  ]))
-    await remove(table, r.$id);
+  // Destructive account cleanup is scoped to this user and drains one page at a time.
+  for (;;) {
+    const batch = await rows<{ $id: string }>(table, 50, [
+      ...mine(user),
+      Query.select(["$id"]),
+    ]);
+    for (const row of batch) await remove(table, row.$id);
+    if (batch.length < 50) return;
+  }
 }
 function number(s: string, max = 100) {
   const n = Number(s);
@@ -64,7 +88,7 @@ export async function POST(req: Request) {
     ) {
       if ((await config()).sync) {
         await refresh();
-        invalidate();
+        await invalidate();
       }
       return ok();
     }
@@ -140,14 +164,15 @@ export async function POST(req: Request) {
       user = u?.id || "";
     if (op === "logout") {
       if (u) await (await account()).deleteSession({ sessionId: "current" });
+      forgetUser(user);
       jar.delete("ws");
       return ok("/");
     }
     if (op === "submit" || op === "report") {
       limit(ip + "community", 4);
       check(!field("website") && reason.length >= 5, "Give a short reason.");
-      const data = await catalog();
       if (op === "submit") {
+        const data = await navigation();
         const parsed = parseURL(field("url"));
         check(data.categories.some((c) => c.slug === category));
         check(
@@ -171,7 +196,7 @@ export async function POST(req: Request) {
           true,
         );
       } else {
-        check(data.videos.some((v) => v.id === id) && reason.length <= 128);
+        check(reason.length <= 128 && (await publicVideo(id)));
         await put(
           "reports",
           key(id + ":" + (user || key(ip))),
@@ -198,10 +223,12 @@ export async function POST(req: Request) {
     if (op === "theme") {
       const theme = field("theme");
       check(["light", "dark"].includes(theme));
-      if (await get("user_profiles", user))
-        await patch("user_profiles", user, { theme });
-      else await put("user_profiles", user, { user, ...defaults, theme }, true);
-      return ok();
+      const current = await readProfile(user);
+      forgetProfile(user);
+      if (current.exists && current.data.theme === theme) return ok();
+      return (await saveProfile(user, current.version, { theme }))
+        ? ok()
+        : conflict();
     }
     if (op === "delete") {
       limit(ip + "delete", 4);
@@ -221,6 +248,7 @@ export async function POST(req: Request) {
       ])
         await erase(user, table);
       await users().delete({ userId: user });
+      forgetUser(user);
       jar.delete("ws");
       return ok("/");
     }
@@ -236,21 +264,35 @@ export async function POST(req: Request) {
         "resetProfile",
       ].includes(op)
     ) {
-      const p = await profile(user),
-        data = await catalog();
-      if (op === "clear" || op === "resetProfile") {
+      if (op === "history") {
+        check(await publicVideo(id));
+        await recordWatch(user, id);
+        return ok();
+      }
+      if (op === "clear") {
         await erase(user, "watch_history");
-        if (op === "resetProfile")
-          await put("user_profiles", user, {
-            user,
-            ...defaults,
-            theme: p.theme,
-            display: p.display,
-            saved: p.saved,
-          });
+        forgetHistory(user);
+        return ok("", "Watch history cleared.");
+      }
+      const { data: p, version } = await readProfile(user);
+      forgetProfile(user);
+      if (op === "resetProfile") {
+        await erase(user, "watch_history");
+        forgetHistory(user);
+        await put("user_profiles", user, {
+          user,
+          ...defaults,
+          theme: p.theme,
+          display: p.display,
+          saved: p.saved,
+        });
         return ok();
       }
       if (op === "preferences") {
+        const [data, options] = await Promise.all([
+          navigation(),
+          preferenceTags(),
+        ]);
         const interests = all("interests"),
           tags = all("tags"),
           theme = field("theme"),
@@ -262,50 +304,43 @@ export async function POST(req: Request) {
             interests.length <= 300 &&
             tags.length <= 300 &&
             interests.every((t) => data.categories.some((c) => c.slug === t)) &&
-            tags.every((t) => data.videos.some((v) => v.tags.includes(t))),
+            tags.every((t) => options.includes(t) || p.tags.includes(t)),
         );
-        if (name !== u.name) await (await account()).updateName({ name });
-        await put("user_profiles", user, {
-          ...defaults,
-          ...Object.fromEntries(
-            Object.keys(defaults).map((k) => [k, p[k as keyof typeof p]]),
-          ),
-          user,
+        const revision = preferenceHash(p, u.name);
+        if (field("revision") !== revision) return conflict();
+        const changes = {
           theme,
           display,
           interests,
           tags,
           personal: form.has("personal"),
-        });
+        };
+        if (preferenceHash({ ...p, ...changes }, u.name) !== revision) {
+          if (!(await saveProfile(user, version, changes))) return conflict();
+        }
+        if (name !== u.name) await (await account()).updateName({ name });
         return ok("", "Preferences saved.");
-      }
-      const list = op === "follows" ? data.channels : data.videos;
-      if (op === "history") {
-        check(list.some((v) => v.id === id));
-        await put("watch_history", key(user + ":" + id), {
-          user,
-          video: id,
-          watched: new Date().toISOString(),
-        });
-        return ok();
       }
       const k = op as "likes" | "saved" | "follows" | "dismissed",
         values = p[k] || [];
-      check(values.includes(id) || list.some((v) => v.id === id));
+      check(
+        values.includes(id) ||
+          (op === "follows"
+            ? id.length > 0 &&
+              id.length <= 96 &&
+              (await feedWindow({ channel: id })).videos.length > 0
+            : await publicVideo(id)),
+      );
+      const desired = field("desired");
+      check(desired === "0" || desired === "1");
+      if (values.includes(id) === (desired === "1")) return ok();
       const next = values.includes(id)
         ? values.filter((x) => x !== id)
         : [id, ...values];
       check(next.length <= 300, "Collection full. Remove an item first.");
-      if (await get("user_profiles", user))
-        await patch("user_profiles", user, { [k]: next });
-      else
-        await put(
-          "user_profiles",
-          user,
-          { user, ...defaults, [k]: next },
-          true,
-        );
-      return ok();
+      return (await saveProfile(user, version, { [k]: next }))
+        ? ok()
+        : conflict();
     }
     if (!u.isAdmin) return new Response(null, { status: 403 });
     const table = field("table"),
@@ -406,7 +441,12 @@ export async function POST(req: Request) {
         const normalized = (s: string) =>
           s.toLowerCase().replace(/[^a-z0-9]/g, "");
         check(
-          !(await rows<Tag>(table)).some(
+          !(
+            await rows<Tag>(table, 2, [
+              Query.equal("name", name),
+              Query.select(["slug", "name"]),
+            ])
+          ).some(
             (t) => t.slug !== slug && normalized(t.name) === normalized(name),
           ),
           "Name already exists.",
@@ -453,7 +493,7 @@ export async function POST(req: Request) {
       default:
         throw new InputError("Unknown action.");
     }
-    invalidate();
+    if (op !== "resolve" && op !== "import") await invalidate();
     return ok("", "Updated.");
   } catch (e) {
     const code = e instanceof AppwriteException ? e.code : 0;

@@ -7,6 +7,18 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
 }) => {
   let labels: string[] = [],
     verified = true;
+  let videoReads = 0;
+  let profileReads = 0,
+    historyReads = 0;
+  const saved = Array.from(
+    { length: 14 },
+    (_, i) => "saved" + String(i).padStart(6, "0"),
+  );
+  const requests: {
+    table: string;
+    limit: number;
+    filters: { method: string; attribute: string; values: string[] }[];
+  }[] = [];
   const writes: Record<string, string>[] = [];
   const server = createServer(async (req, res) => {
     const path = req.url!.split("?")[0];
@@ -38,6 +50,43 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
       writes.push(JSON.parse(raw).data);
       return send({});
     }
+    if (path.endsWith("/videos/rows")) videoReads++;
+    if (path.endsWith("/user_profiles/rows/alice")) {
+      profileReads++;
+      if (writes.length) return send({ saved });
+    }
+    if (path.endsWith("/videos/rows") || path.endsWith("/channels/rows")) {
+      const filters = [...new URL(req.url!, origin).searchParams]
+        .filter(([name]) => name.startsWith("queries"))
+        .map(([, value]) => JSON.parse(value));
+      const table = path.split("/").at(-2)!;
+      requests.push({
+        table,
+        limit: filters.find((f) => f.method === "limit")?.values[0],
+        filters,
+      });
+      const ids: string[] =
+        filters.find((f) => f.method === "equal" && f.attribute === "id")
+          ?.values || [];
+      if (table === "videos" && ids.length) {
+        return send({
+          rows: [...ids]
+            .reverse()
+            .map((id) => ({
+              id,
+              title: "Title " + id,
+              channel: "fixture",
+              category: "science",
+              published: "2026-01-01",
+              seconds: 19,
+              thumbnail: "/icon.svg",
+            })),
+        });
+      }
+      if (table === "channels" && ids.includes("fixture"))
+        return send({ rows: [{ id: "fixture", name: "Fixture", avatar: "" }] });
+    }
+    if (path.endsWith("/watch_history/rows")) historyReads++;
     if (path === "/v1/users") return send({ users: [], total: 1 });
     if (path.endsWith("/categories/rows"))
       return send({
@@ -84,6 +133,62 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     const change = await submit("theme", { theme: "dark", user: "bob" });
     expect(change.ok(), await change.text()).toBe(true);
     expect(writes[0]).toMatchObject({ user: "alice", theme: "dark" });
+    const home = await request.get(origin + "/");
+    expect(await home.text()).toContain("Alice");
+    expect(home.headers()["cache-control"]).toContain("private");
+    const reads = videoReads;
+    await request.get(origin + "/");
+    expect(videoReads).toBe(reads);
+    const before = profileReads;
+    for (let i = 0; i < 2; i++)
+      expect((await request.get(origin + "/history")).ok()).toBe(true);
+    expect(profileReads - before).toBe(0);
+    expect(historyReads).toBe(1);
+    const recentlyRead = requests.length;
+    const html = await (await request.get(origin + "/account")).text();
+    expect(requests.length).toBe(recentlyRead);
+    const savedPage = await (
+      await request.get(origin + "/saved?page=2")
+    ).text();
+    const savedQuery = requests
+      .slice(recentlyRead)
+      .find((r) => r.table === "videos");
+    expect(savedQuery?.limit).toBe(2);
+    expect(
+      savedQuery?.filters.find((f) => f.attribute === "id")?.values,
+    ).toEqual(saved.slice(12));
+    expect(savedPage).toContain("Title " + saved[12]);
+    expect(savedPage.indexOf("Title " + saved[12])).toBeLessThan(
+      savedPage.indexOf("Title " + saved[13]),
+    );
+    const after = videoReads;
+    await request.get(origin + "/saved?page=2");
+    await request.get(origin + "/creators?q=fixture");
+    expect(videoReads).toBe(after);
+    const term = "fixture" + Date.now();
+    const search = await request.get(origin + "/search?q=" + term + "&page=2");
+    expect(search.ok()).toBeTruthy();
+    const listing = requests.filter((r) => r.table === "videos").at(-1)!;
+    expect(listing.limit).toBe(13);
+    expect(listing.filters.find((f) => f.method === "offset")?.values).toEqual([
+      12,
+    ]);
+    expect(JSON.stringify(listing.filters)).toContain(term);
+    const revision = html.match(/name="revision" value="([a-f0-9]{64})"/)?.[1];
+    expect(revision).toBeTruthy();
+    const prefs = {
+      name: "Alice",
+      theme: "dark",
+      display: "grid",
+      personal: "on",
+    };
+    expect(
+      (await submit("preferences", { ...prefs, revision: "old" })).status(),
+    ).toBe(409);
+    expect(
+      (await submit("preferences", { ...prefs, revision: revision! })).ok(),
+    ).toBe(true);
+    expect(writes).toHaveLength(1);
     labels = ["admin"];
     verified = false;
     expect((await submit("settings")).status()).toBe(403);
@@ -98,6 +203,7 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     await page.goto(origin + "/admin");
     await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
     await expect(page.locator(".searchBox")).toHaveCount(0);
+    expect(requests.every((r) => r.limit >= 1 && r.limit <= 96)).toBe(true);
     await page.screenshot({ path: "test-results/studio.jpg" });
     await page.getByRole("link", { name: "Settings" }).click();
     await page.getByRole("button", { name: "Save changes" }).click();

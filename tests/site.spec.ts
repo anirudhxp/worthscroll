@@ -26,8 +26,21 @@ test("recommendations explain follows and exclude watched or dismissed videos", 
 test("browse, search, view and restrict access", async ({ page, request }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".hero h1")).toBeVisible();
+  const warm = await request.get("/");
+  expect(warm.headers()["x-nextjs-cache"]).toBe("HIT");
+  expect(warm.headers()["cache-control"]).toContain("s-maxage");
   await expect(page.locator("article")).toHaveCount(12);
-  await page.getByRole("link", { name: "Load more" }).click();
+  const batch = page.waitForResponse((r) =>
+    r.url().includes("/api/feed?cursor="),
+  );
+  await page
+    .getByRole("button", { name: "Load more" })
+    .scrollIntoViewIfNeeded();
+  const result = await (await batch).json();
+  expect(result.items).toHaveLength(1);
+  expect(result.next).toBe("");
+  expect(result.items[0]).not.toHaveProperty("description");
+  expect((await request.get("/api/feed?cursor=invalid")).status()).toBe(400);
   await expect(page.locator("article")).toHaveCount(13);
   await page.getByLabel("Next pick").click();
   await expect(page.locator(".hero h1")).toContainText("FUTURE");
@@ -64,7 +77,9 @@ for (const width of [1440, 820, 375])
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    const toggle = page.getByRole("button", { name: "Toggle light and dark mode" });
+    const toggle = page.getByRole("button", {
+      name: "Toggle light and dark mode",
+    });
     await toggle.click();
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -73,7 +88,24 @@ for (const width of [1440, 820, 375])
     if (width <= 950) {
       await page.getByLabel("Toggle sidebar").click();
       await expect(page.locator("aside")).toBeVisible();
-      await page.getByRole("link", { name: "Explore", exact: true }).first().click();
+      await page
+        .getByRole("link", { name: "Explore", exact: true })
+        .first()
+        .click();
       await expect(page).toHaveURL(/\/explore$/);
     }
   });
+test("paged search and creator filtering", async ({ page }) => {
+  await page.goto("/search", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("article")).toHaveCount(12);
+  const titles = await page.locator("article .title").allTextContents();
+  await page.getByRole("link", { name: "Next", exact: true }).click();
+  await expect(page.locator("article")).toHaveCount(2);
+  for (const title of await page.locator("article .title").allTextContents())
+    expect(titles).not.toContain(title);
+  await page.goto("/creators?q=netflix", { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".person")).toHaveCount(1);
+  await page.locator(".person").click();
+  await page.getByRole("link", { name: "Filter videos" }).click();
+  await expect(page.locator('select[name="creator"]')).toHaveValue("Netflix");
+});

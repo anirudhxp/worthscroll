@@ -1,3 +1,6 @@
+import { pageNumber, pageSize } from "@/lib/listings";
+import { Query } from "node-appwrite";
+import { preferenceHash } from "@/lib/db";
 import { Select } from "@/app/select";
 import { PreferenceTabs } from "./preferences";
 import { icons } from "./shell";
@@ -12,9 +15,16 @@ import {
   SignOutIcon,
 } from "@phosphor-icons/react/ssr";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/app/link";
 import type { Catalog, Profile } from "@/lib/model";
-import { mine, rows, preview, type Ticket, type viewer } from "@/lib/db";
+import {
+  mine,
+  rows,
+  preferenceTags,
+  preview,
+  type Ticket,
+  type viewer,
+} from "@/lib/db";
 import { Form } from "./controls";
 const info: Record<string, [string, string]> = {
   about: [
@@ -27,7 +37,7 @@ const info: Record<string, [string, string]> = {
   ],
   privacy: [
     "Privacy",
-    "Browsing needs no account. Your browser stores your theme. YouTube receives requests for thumbnails and embedded players and may use cookies. Appwrite processes your account, email, preferences, library, viewing history and submissions. A private session cookie keeps you signed in. Signed-in playback records the last play per video, even with recommendations off. Clear history or delete your account from Settings. Reports and submissions are visible to moderators. Guest submissions are not linked to an account. We use network addresses for temporary rate limits and a hashed identifier to prevent duplicate guest reports. Avoid including sensitive information.",
+    "Browsing needs no account. Your browser stores your theme and requests the Geist typeface from Google Fonts. YouTube receives requests for thumbnails and embedded players and may use cookies. Appwrite processes your account, email, preferences, library, viewing history and submissions. A private session cookie keeps you signed in. Signed-in playback keeps the 50 most recently played distinct videos, even with recommendations off. Clear history or delete your account from Settings. Reports and submissions are visible to moderators. Guest submissions are not linked to an account. We use network addresses for temporary rate limits and a hashed identifier to prevent duplicate guest reports. Avoid including sensitive information.",
   ],
   terms: [
     "Terms of use",
@@ -76,7 +86,17 @@ export async function Other({
       Local preview · Connect Appwrite to enable accounts and submissions.
     </p>
   );
-  if (page === "submit")
+  if (page === "submit") {
+    const current = pageNumber(query.page);
+    const requests = u
+      ? await rows<Ticket>("submissions", pageSize + 1, [
+          ...mine(u.id),
+          Query.orderDesc("$createdAt"),
+          Query.orderDesc("$id"),
+          Query.offset((current - 1) * pageSize),
+          Query.select(["$id", "url", "status"]),
+        ])
+      : [];
     return (
       <section className="prose">
         <h1>Recommend a video or creator</h1>
@@ -117,17 +137,30 @@ export async function Other({
         {u && (
           <>
             <h2>Your submissions</h2>
-            {(await rows<Ticket>("submissions", mine(u.id))).map((t) => (
+            {requests.slice(0, pageSize).map((t) => (
               <p key={t.$id}>
                 {t.url} · {t.status}
               </p>
             ))}
+            <div className="row">
+              {current > 1 && (
+                <Link className="btn" href={"/submit?page=" + (current - 1)}>
+                  Previous
+                </Link>
+              )}
+              {requests.length > pageSize && (
+                <Link className="btn" href={"/submit?page=" + (current + 1)}>
+                  Next
+                </Link>
+              )}
+            </div>
           </>
         )}
       </section>
     );
+  }
   if (u && page === "account") {
-    const tags = Array.from(new Set(data.videos.flatMap((v) => v.tags))).sort();
+    const tags = [...new Set([...(await preferenceTags()), ...p.tags])].sort();
     const links = [
       ["Saved videos", "saved", BookmarkSimpleIcon, p.saved.length],
       ["Liked videos", "liked", HeartIcon, p.likes.length],
@@ -178,6 +211,11 @@ export async function Other({
         <PreferenceTabs
           profile={
             <>
+              <input
+                type="hidden"
+                name="revision"
+                value={preferenceHash(p, u.name)}
+              />
               <h2>Profile & appearance</h2>
               <div className="settingsFields">
                 <label>
@@ -267,9 +305,9 @@ export async function Other({
                 <p>
                   We use your follows, likes, interests, shared tags and recent
                   viewing, along with editor picks and unfamiliar topics.
-                  Personalized suggestions skip watched and dismissed videos.
-                  Turn personalization off to see editorial and related
-                  suggestions only.
+                  Personalized suggestions skip dismissed videos and the 50 most
+                  recent videos in your history. Turn personalization off to see
+                  editorial and related suggestions only.
                 </p>
               </details>
             </div>
@@ -405,9 +443,13 @@ export async function Other({
       </Form>
       <p className="authPrompt">
         {op === "login" ? (
-          <>Don’t have an account? <Link href="/register">Create account</Link></>
+          <>
+            Don’t have an account? <Link href="/register">Create account</Link>
+          </>
         ) : (
-          <>Already have an account? <Link href="/login">Sign in</Link></>
+          <>
+            Already have an account? <Link href="/login">Sign in</Link>
+          </>
         )}
       </p>
     </section>

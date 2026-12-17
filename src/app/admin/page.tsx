@@ -1,8 +1,11 @@
+import { Query } from "node-appwrite";
+import { pageNumber, pageSize } from "@/lib/listings";
 import { Select } from "../select";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/app/link";
 import { notFound } from "next/navigation";
 import {
+  countRows,
   config,
   rows,
   users,
@@ -66,38 +69,162 @@ export default async function Admin({
   if (query.tab && !Object.hasOwn(sections, query.tab)) notFound();
   const tab = (query.tab || "overview") as Section;
   const overview = tab === "overview";
-  const [videos, channels, cats, tags, subs, reports, settings, p] =
-    await Promise.all([
-      overview || tab === "videos" ? rows<Video & Stamp>("videos") : [],
-      overview || tab === "videos" || tab === "channels"
-        ? rows<Channel & Stamp>("channels")
-        : [],
-      overview || ["categories", "tags", "videos"].includes(tab)
-        ? rows<Category & Stamp>("categories")
-        : [],
-      overview || ["videos", "tags"].includes(tab)
-        ? rows<Tag & Stamp>("tags")
-        : [],
-      rows<Ticket>("submissions"),
-      rows<Ticket>("reports"),
-      tab === "settings" ? config() : null,
-      profile(u.id),
-    ]);
-  cats.sort((a, b) => a.position - b.position);
-  const counts = {
-    submissions: subs.filter((t) => t.status === "pending").length,
-    reports: reports.filter((t) => t.status === "pending").length,
-  };
+  const filters =
+    tab === "videos"
+      ? ["pending", "approved", "rejected", "archived", "unavailable"]
+      : tab === "channels"
+        ? ["pending", "approved", "rejected", "archived"]
+        : ["categories", "tags"].includes(tab)
+          ? ["active", "archived"]
+          : ["pending", "accepted", "rejected", "resolved"];
+  const filter = filters.includes(query.filter) ? query.filter : "";
+
+  const current = pageNumber(query.page);
   const unavailable = (v: Video) => !v.available || !v.embeddable;
-  const stats = overview
+  const missing = Query.or([
+    Query.equal("available", false),
+    Query.equal("embeddable", false),
+  ]);
+  const pending = [Query.equal("status", "pending")];
+  const approved = [Query.equal("status", "approved")];
+  const q = query.q?.trim().slice(0, 120);
+  const recent = ["$updatedAt", "$id"];
+  async function records<T>(
+    table: Section,
+    fields: string[],
+    searchFields: string[],
+  ) {
+    const order = [Query.orderDesc("$updatedAt"), Query.orderDesc("$id")];
+    if (overview)
+      return rows<T>(table, 8, [
+        ...order,
+        Query.select([...recent, ...fields]),
+      ]);
+    if (tab !== table) return [];
+    const queries: string[] = [];
+    const vocabulary = table === "categories" || table === "tags";
+    const key = vocabulary
+      ? "slug"
+      : table === "videos" || table === "channels"
+        ? "id"
+        : "$id";
+    const target = query.edit || (table === "channels" ? query.uploads : "");
+    if (target) queries.push(Query.equal(key, target));
+    if (filter)
+      queries.push(
+        vocabulary
+          ? Query.equal("active", filter === "active")
+          : filter === "unavailable"
+            ? missing
+            : Query.equal("status", filter),
+      );
+    if (q) {
+      const conditions = searchFields.map((field) => Query.contains(field, q));
+      queries.push(
+        conditions.length === 1 ? conditions[0] : Query.or(conditions),
+      );
+    }
+    return rows<T>(table, pageSize + 1, [
+      ...queries,
+      ...order,
+      Query.offset((current - 1) * pageSize),
+    ]);
+  }
+  const [
+    videoRows,
+    channelRows,
+    categoryRows,
+    tagRows,
+    subs,
+    reports,
+    settings,
+    p,
+    submitted,
+    reported,
+    summary,
+  ] = await Promise.all([
+    records<Video & Stamp>(
+      "videos",
+      ["id", "title", "status"],
+      ["title", "id"],
+    ),
+    records<Channel & Stamp>(
+      "channels",
+      ["id", "name", "status"],
+      ["name", "id"],
+    ),
+    ["tags", "videos"].includes(tab)
+      ? rows<Category & Stamp>("categories", 100, [
+          Query.orderAsc("position"),
+          Query.select(["name", "slug", "position"]),
+        ])
+      : records<Category & Stamp>(
+          "categories",
+          ["name", "slug", "active"],
+          ["name", "slug"],
+        ),
+    tab === "videos"
+      ? rows<Tag & Stamp>("tags", 300, [
+          Query.equal("active", true),
+          Query.orderAsc("slug"),
+          Query.select(["name", "category", "active", "slug"]),
+        ])
+      : records<Tag & Stamp>(
+          "tags",
+          ["name", "slug", "active"],
+          ["name", "slug"],
+        ),
+    records<Ticket>("submissions", ["reason", "status"], ["reason", "url"]),
+    records<Ticket>("reports", ["reason", "status"], ["reason", "video"]),
+    tab === "settings" ? config() : null,
+    profile(u.id),
+    countRows("submissions", pending),
+    countRows("reports", pending),
+    overview
+      ? Promise.all([
+          countRows("videos", approved),
+          countRows("channels", approved),
+          countRows("videos", [missing]),
+          users().list({ queries: [Query.limit(1)] }),
+        ])
+      : null,
+  ]);
+  const videos = videoRows.slice(0, pageSize);
+  const creatorIds = [...new Set(videos.map((v) => v.channel).filter(Boolean))];
+  const channels =
+    tab === "videos" && creatorIds.length
+      ? await rows<Channel & Stamp>("channels", creatorIds.length, [
+          Query.equal("id", creatorIds),
+          Query.select(["id", "name"]),
+        ])
+      : channelRows.slice(0, pageSize);
+  const cats =
+    tab === "categories" ? categoryRows.slice(0, pageSize) : categoryRows;
+  const tags = tab === "tags" ? tagRows.slice(0, pageSize) : tagRows;
+  const counts = { submissions: submitted, reports: reported };
+  const stats = summary
     ? {
-        videos: videos.filter((v) => v.status === "approved").length,
-        channels: channels.filter((c) => c.status === "approved").length,
-        users: (await users().list()).total,
-        unavailable: videos.filter(unavailable).length,
+        videos: summary[0],
+        channels: summary[1],
+        unavailable: summary[2],
+        users: summary[3].total,
         ...counts,
       }
     : null;
+  const more =
+    {
+      videos: videoRows,
+      channels: channelRows,
+      categories: categoryRows,
+      tags: tagRows,
+      submissions: subs,
+      reports,
+      overview: [],
+      settings: [],
+    }[tab].length > pageSize;
+  const pageLink = (n: number) =>
+    "/admin?" +
+    new URLSearchParams({ tab, q: q || "", filter, page: String(n) });
   const activity: Activity[] = [];
   function collect(
     section: Section,
@@ -127,33 +254,10 @@ export default async function Admin({
     collect("reports", reports);
     activity.sort((a, b) => b.when.localeCompare(a.when));
   }
-  const filters =
-    tab === "videos"
-      ? ["pending", "approved", "rejected", "archived", "unavailable"]
-      : tab === "channels"
-        ? ["pending", "approved", "rejected", "archived"]
-        : ["categories", "tags"].includes(tab)
-          ? ["active", "archived"]
-          : ["pending", "accepted", "rejected", "resolved"];
-  const filter = filters.includes(query.filter) ? query.filter : "";
-  function matches(text: string, state: string, missing = false) {
-    return (
-      (!filter || (filter === "unavailable" ? missing : state === filter)) &&
-      text.toLowerCase().includes(query.q?.trim().toLowerCase() || "")
-    );
-  }
-  const list =
-    tab === "videos"
-      ? videos.filter((v) =>
-          matches(v.title + " " + v.id, v.status, unavailable(v)),
-        )
-      : channels.filter((c) => matches(c.name, c.status));
-  const terms = (tab === "categories" ? cats : tags).filter((t) =>
-    matches(t.name, t.active ? "active" : "archived"),
-  );
-  const tickets = (tab === "reports" ? reports : subs).filter((t) =>
-    matches([t.reason, t.url, t.video].join(" "), t.status),
-  );
+
+  const list = tab === "videos" ? videos : channels;
+  const terms = tab === "categories" ? cats : tags;
+  const tickets = (tab === "reports" ? reports : subs).slice(0, pageSize);
   const media = tab === "videos" || tab === "channels",
     vocabulary = tab === "tags" || tab === "categories";
   const total = media
@@ -306,6 +410,19 @@ export default async function Admin({
               <>
                 {category(item.category)}
                 <div className="row">
+                  {item.tags
+                    .filter((slug) => !tags.some((t) => t.slug === slug))
+                    .map((slug) => (
+                      <label key={slug}>
+                        <input
+                          type="checkbox"
+                          name="tags"
+                          value={slug}
+                          defaultChecked
+                        />
+                        {slug}
+                      </label>
+                    ))}
                   {tags
                     .filter((t) => t.active)
                     .map((t) => (
@@ -487,9 +604,11 @@ export default async function Admin({
               ))}
             </Select>
             <button className="btn">Apply</button>
-            {(query.q || filter) && <Link href={href(tab)}>Clear</Link>}
+            {(query.q || filter || query.edit || query.uploads) && (
+              <Link href={href(tab)}>Clear</Link>
+            )}
             <small>
-              {total} {total === 1 ? "result" : "results"}
+              {total} {total === 1 ? "result" : "results"} on this page
             </small>
           </form>
           {!total && (
@@ -562,6 +681,20 @@ export default async function Admin({
                 </div>
               </details>
             ))}
+          {(more || current > 1) && (
+            <nav className="row" aria-label="Studio pages">
+              {current > 1 && (
+                <Link className="btn" href={pageLink(current - 1)}>
+                  Previous
+                </Link>
+              )}
+              {more && (
+                <Link className="btn" href={pageLink(current + 1)}>
+                  Next
+                </Link>
+              )}
+            </nav>
+          )}
         </section>
       )}
       {settings && (

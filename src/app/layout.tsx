@@ -1,5 +1,4 @@
 import { ToastHost } from "./toast";
-import { GeistSans } from "geist/font/sans";
 import "./globals.css";
 export const metadata = {
   title: "WorthScroll",
@@ -11,9 +10,16 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <html
       lang="en"
       data-theme="dark"
-      className={GeistSans.className}
       suppressHydrationWarning
     >
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap"
+        />
+      </head>
       <body>
         <script
           dangerouslySetInnerHTML={{

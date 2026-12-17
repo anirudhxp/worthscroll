@@ -1,5 +1,5 @@
 import { preview } from "@/lib/db";
-import Link from "next/link";
+import Link from "@/app/link";
 import {
   HouseIcon,
   CompassIcon,
