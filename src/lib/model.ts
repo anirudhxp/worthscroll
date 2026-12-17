@@ -75,7 +75,6 @@ export function validBannerLink(href: string) {
 
 export const settings = {
   ...weights,
-  hero: true,
   latest: true,
   maintenance: false,
   sync: true,
@@ -142,7 +141,7 @@ export function recommend(
         )
           add("discovery", "Explore a new category");
       }
-      if (v.featured) add("featured", "Editor’s pick");
+      if (v.featured) add("featured", "Featured");
       return { v, score, reason: reasons.join(" · ") || "From the collection" };
     })
     .sort((a, b) => b.score - a.score);

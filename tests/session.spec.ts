@@ -27,7 +27,7 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     published: "2026-01-01",
     thumbnail: "/icon.svg",
     seconds: 19,
-    featured: i < 3,
+    featured: i % 2 === 0 && i < 28,
     tags: [],
     status: "approved",
     available: true,
@@ -150,7 +150,7 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
         const after = filters.find((f) => f.method === "cursorAfter");
         const featured = filters.find((f) => f.attribute === "featured");
         const matches = fixtures.filter((v) => !featured || v.featured);
-        const batch = matches.slice(after ? 13 : 0).slice(0, limit);
+        const batch = matches.slice(after ? 12 : 0).slice(0, limit);
         measuredVideos += batch.length;
         return send({ rows: batch });
       }
@@ -302,7 +302,6 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     const update = await submit("settings", {
       latest: "on",
       follow: "5",
-      hero: "on",
       ...announcement,
     });
     expect(update.ok(), await update.text()).toBe(true);
@@ -326,11 +325,7 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     measure = true;
     await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
     await expect(page.locator("article")).toHaveCount(24);
-    const picks = page.locator(".hero .slide:visible .title");
-    await expect(picks).toHaveCount(2);
-    const secondPick = await picks.nth(1).innerText();
-    await page.getByLabel("Next pick").click();
-    await expect(picks.first()).toHaveText(secondPick);
+    await expect(page.locator(".hero")).toHaveCount(0);
     const avatarSizes = await page
       .locator(".cardInfo img.avatar:visible")
       .evaluateAll((images) =>
@@ -338,7 +333,10 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
       );
     expect(avatarSizes.length).toBeGreaterThan(2);
     for (const [width, height] of avatarSizes) expect(width).toBe(height);
-    expect(measuredVideos).toBe(14);
+    expect(measuredVideos).toBe(13);
+    expect(
+      requests.some((r) => r.filters.some((f) => f.attribute === "featured")),
+    ).toBe(false);
     expect(count).toBeLessThanOrEqual(5);
     expect(historyReads).toBe(priorReads);
     const banner = page.getByRole("region", { name: "Announcement" });
@@ -352,7 +350,7 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
       .getByRole("button", { name: "Load more" })
       .scrollIntoViewIfNeeded();
     await expect(page.locator("article")).toHaveCount(36);
-    expect(measuredVideos).toBe(27);
+    expect(measuredVideos).toBe(26);
     expect(count - first).toBe(2);
     const afterScroll = count;
     const watch = await request.get(
@@ -360,7 +358,23 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     );
     expect(await watch.text()).toContain(fixtures[14].title);
     expect(count - afterScroll).toBeLessThanOrEqual(1);
-    expect(measuredVideos).toBe(27);
+    expect(measuredVideos).toBe(26);
+    await page.getByRole("link", { name: "Featured", exact: true }).click();
+    await expect(page).toHaveURL(/\/featured$/);
+    await expect(page.locator("article")).toHaveCount(12);
+    await page
+      .getByRole("button", { name: "Load more" })
+      .scrollIntoViewIfNeeded();
+    await expect(page.locator("article .title")).toHaveText(
+      fixtures.filter((v) => v.featured).map((v) => v.title),
+    );
+    const windows = requests.filter((r) => r.table === "videos").slice(-2);
+    for (const batch of windows) {
+      expect(batch.limit).toBe(13);
+      expect(
+        batch.filters.find((f) => f.attribute === "featured")?.values,
+      ).toEqual([true]);
+    }
     measure = false;
     expect((await submit("clear")).ok()).toBe(true);
     expect(compact).toEqual([]);

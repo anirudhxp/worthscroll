@@ -303,7 +303,7 @@ export async function Other({
                 <summary>How recommendations work</summary>
                 <p>
                   We use your follows, likes, interests, shared tags and recent
-                  viewing, along with editor picks and unfamiliar topics.
+                  viewing, along with featured videos and unfamiliar topics.
                   Personalized suggestions skip dismissed videos and the 50 most
                   recent videos in your history. Turn personalization off to see
                   featured and related suggestions only.

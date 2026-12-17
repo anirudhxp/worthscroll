@@ -51,7 +51,12 @@ export function decode(token: string): Cursor | null {
 }
 
 // Keep descriptions out of the feed and check both creator and video approval.
-async function windowVideos(scope: Scope, after: string, limit: number) {
+async function windowVideos(
+  scope: Scope,
+  after: string,
+  limit: number,
+  forRecommendations: boolean,
+) {
   if (preview) {
     const start = after
       ? sample.videos.findIndex((v) => v.id === after) + 1
@@ -91,10 +96,7 @@ async function windowVideos(scope: Scope, after: string, limit: number) {
         "thumbnail",
         "seconds",
         "published",
-        "featured",
-        ...(scope.featured || (!after && !scope.channel && !scope.category)
-          ? ["tags"]
-          : []),
+        ...(forRecommendations ? ["featured", "tags"] : []),
       ]),
     ],
   });
@@ -123,13 +125,14 @@ async function batchCreators(videos: Video[]) {
 async function loadWindow(scope: Scope, after: string, slugs: string[]) {
   const active = new Set(slugs);
   const size = pageSize;
+  const forRecommendations = !after && !Object.keys(scope).length;
   const videos: Video[] = [],
     creators = new Map<string, Channel>();
   let next = "";
   // Archived creators can leave holes. Stop scanning after three windows.
   for (let i = 0; i < 3; i++) {
     const limit = size + 1 - videos.length;
-    const batch = await windowVideos(scope, after, limit);
+    const batch = await windowVideos(scope, after, limit, forRecommendations);
     for (const c of await batchCreators(batch)) creators.set(c.id, c);
     for (const v of batch) {
       if (active.has(v.category) && creators.has(v.channel)) videos.push(v);
@@ -151,64 +154,23 @@ async function loadWindow(scope: Scope, after: string, slugs: string[]) {
     next,
   };
 }
-// One visible page, one lookahead and space for an excluded hero.
-const homeLimit = pageSize + 2;
-const pickLimit = 3;
-async function loadHome(hero: boolean, active: string[]) {
-  const latest = await windowVideos({}, "", homeLimit);
-  const recentPicks = latest.filter((v) => v.featured);
-  // The same ordering applies to both queries. Only fetch missing older picks.
-  const extra =
-    hero && latest.length === homeLimit && recentPicks.length < pickLimit
-      ? await windowVideos(
-          { featured: true },
-          recentPicks.at(-1)?.id ?? "",
-          pickLimit - recentPicks.length,
-        )
-      : [];
-  const featured = hero ? [...recentPicks, ...extra].slice(0, pickLimit) : [];
-  const channels = await batchCreators([...latest, ...extra]);
-  const approved = new Set(channels.map((c) => c.id));
-  const visible = (v: Video) =>
-    approved.has(v.channel) && active.includes(v.category);
-  return {
-    picks: featured.filter(visible),
-    latest: latest.filter(visible),
-    extra: extra.filter(visible),
-    channels,
-    more: latest.length === homeLimit ? latest.at(-1)!.id : "",
-  };
-}
-const sharedHome = publicCache("home-v2", loadHome);
-type Home = Awaited<ReturnType<typeof loadHome>>;
+// Home, Explore and watch recommendations share the first recent window.
+const cachedWindow = publicCache("feed-v4", loadWindow);
+const readWindow = preview ? loadWindow : cachedWindow;
+type WindowData = Awaited<ReturnType<typeof loadWindow>>;
 const processCache = globalThis as typeof globalThis & {
-  wsHomeV2?: ReturnType<typeof readCache<Home>>;
+  wsRecent?: ReturnType<typeof readCache<WindowData>>;
 };
-const front = (processCache.wsHomeV2 ??= readCache(async (input) => {
-  const [hero, active]: [boolean, string[]] = JSON.parse(input);
-  return (preview ? loadHome : sharedHome)(hero, active);
-}));
+const front = (processCache.wsRecent ??= readCache((input) =>
+  readWindow({}, "", JSON.parse(input)),
+));
 export const clearHome = front.clear;
 function home(nav: Awaited<ReturnType<typeof navigation>>) {
-  return front.read(
-    JSON.stringify([nav.config.hero, nav.categories.map((c) => c.slug)]),
-  );
+  return front.read(JSON.stringify(nav.categories.map((c) => c.slug)));
 }
-function homePage(data: Home) {
-  const exclude = data.picks[0]?.id;
-  const list = data.latest.filter((v) => v.id !== exclude);
-  const videos = list.slice(0, pageSize);
-  const after = list.length > pageSize ? videos.at(-1)!.id : data.more;
-  return {
-    videos,
-    channels: data.channels,
-    next: after ? encode({ scope: { exclude }, after }) : "",
-  };
-}
-const cachedWindow = publicCache("feed-v3", loadWindow);
 export async function feedWindow(scope: Scope = {}, after = "") {
   const { categories } = await navigation();
-  return (preview ? loadWindow : cachedWindow)(
+  return readWindow(
     scope,
     after,
     categories.map((c) => c.slug),
@@ -266,13 +228,11 @@ export async function publicVideo(
 
 type BrowseData = Catalog & {
   feed?: { videos: Video[]; next: string };
-  picks?: Video[];
   more?: boolean;
 };
 export async function browseData(
   page: string,
   id: string,
-  personal: boolean,
   query: Record<string, string>,
   libraryIds?: string[],
 ): Promise<BrowseData> {
@@ -301,20 +261,14 @@ export async function browseData(
         current,
       )),
     };
-  if (!page) {
-    const featured = await home(nav);
-    const feed = homePage(featured);
-    return {
-      ...nav,
-      channels: featured.channels,
-      videos: personal ? [...featured.latest, ...featured.extra] : feed.videos,
-      picks: featured.picks,
-      feed,
-    };
+  if (!page || (page === "explore" && !filtered)) {
+    const feed = await home(nav);
+    return { ...nav, videos: feed.videos, channels: feed.channels, feed };
   }
   if (
+    page === "featured" ||
     page === "creator" ||
-    (!filtered && (page === "category" || page === "explore"))
+    (!filtered && page === "category")
   ) {
     if (page === "category" && !nav.categories.some((c) => c.slug === id))
       return empty;
@@ -324,7 +278,7 @@ export async function browseData(
         ? { channel: id }
         : page === "category"
           ? { category: id }
-          : {},
+          : { featured: true },
     );
     if (page === "creator") {
       const c = preview
@@ -349,10 +303,7 @@ export async function browseData(
     if (!creator || !("name" in creator)) return empty;
     return {
       ...nav,
-      videos: [
-        v,
-        ...[...batch.latest, ...batch.extra].filter((x) => x.id !== id),
-      ],
+      videos: [v, ...batch.videos.filter((x) => x.id !== id)],
       channels: [creator, ...batch.channels],
     };
   }
@@ -370,7 +321,6 @@ export async function browseData(
 export async function viewData(
   parts: string[],
   query: Record<string, string>,
-  personal = false,
   ids?: string[],
 ) {
   const [page = "", id] = parts;
@@ -379,6 +329,6 @@ export async function viewData(
     query,
     current: pageNumber(query.page),
     preview,
-    data: await browseData(page, id, personal, query, ids),
+    data: await browseData(page, id, query, ids),
   };
 }

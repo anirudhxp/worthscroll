@@ -1,6 +1,7 @@
 import { Query } from "node-appwrite";
 import { pageNumber, pageSize } from "@/lib/listings";
 import { Select } from "../select";
+import { Description } from "../description";
 import Image from "next/image";
 import Link from "@/app/link";
 import { notFound } from "next/navigation";
@@ -45,7 +46,6 @@ export const metadata = {
 
 type Stamp = { $updatedAt: string; reviewed: boolean };
 const settingsLabels: Record<string, string> = {
-  hero: "Featured carousel",
   latest: "Recently added",
   maintenance: "Maintenance mode",
   sync: "Scheduled metadata refresh",
@@ -389,7 +389,7 @@ export default async function Admin({
                 Browse uploads
               </Link>
             )}
-            <p>{item.description}</p>
+            {item.description && <Description text={item.description} />}
           </div>
           <Form op="moderate" id={item.id} className="stack">
             {table}
@@ -693,7 +693,8 @@ export default async function Admin({
               <div className="switches">
                 {Object.entries(settings).map(
                   ([k, v]) =>
-                    typeof v === "boolean" && (
+                    typeof v === "boolean" &&
+                    settingsLabels[k] && (
                       <label key={k}>
                         <input type="checkbox" name={k} defaultChecked={v} />
                         {settingsLabels[k]}

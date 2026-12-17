@@ -34,7 +34,7 @@ export async function Browse({
             ? p.follows
             : undefined;
 
-  const view = await viewData(parts, query, !!u && p.personal, ids);
+  const view = await viewData(parts, query, ids);
   const { data } = view;
   const initial = data.feed
     ? cards({ ...data, videos: data.feed.videos })

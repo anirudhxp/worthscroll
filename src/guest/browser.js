@@ -39,32 +39,6 @@ function randomStart(key, length) {
   }
   return index;
 }
-const track = find(".pickTrack");
-const picks = Array.from(track?.children ?? []);
-let current = 0;
-function showPick(index) {
-  if (current !== index)
-    track.replaceChildren(...picks.slice(index), ...picks.slice(0, index));
-  current = index;
-  document
-    .querySelectorAll(".pager .dot")
-    .forEach((dot, i) =>
-      dot.setAttribute("aria-current", String(i === current)),
-    );
-}
-if (picks.length > 1) {
-  showPick(randomStart("ws:featured", picks.length));
-  document.querySelectorAll(".pager button").forEach((button) => {
-    button.onclick = () =>
-      showPick(
-        button.dataset.step
-          ? (current + Number(button.dataset.step) + picks.length) %
-              picks.length
-          : Number(button.dataset.index),
-      );
-  });
-}
-
 // Only shuffle recommendation cards. Feed pagination depends on chronological order.
 const suggestions = find("[data-recommendations] .gridVideos");
 if (suggestions) {

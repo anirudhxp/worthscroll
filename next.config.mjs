@@ -15,6 +15,7 @@ const nextConfig = {
         "/category/:id",
         "/creator/:id",
         "/explore",
+        "/featured",
         "/creators",
         "/search",
       ].map((source) => ({

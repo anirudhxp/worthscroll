@@ -21,6 +21,7 @@ export default async function Page({ params, searchParams }: Props) {
           "creators",
           "search",
           "explore",
+          "featured",
           "account",
           "saved",
           "history",

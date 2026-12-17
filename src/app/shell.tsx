@@ -2,6 +2,7 @@ import type { BrowseUI } from "./browse-view";
 import {
   HouseIcon,
   CompassIcon,
+  SparkleIcon,
   UsersThreeIcon,
   BookmarkSimpleIcon,
   HeartIcon,
@@ -101,6 +102,7 @@ export function Shell({
         <nav>
           {item("/", "Home", HouseIcon)}
           {item("/explore", "Explore", CompassIcon)}
+          {item("/featured", "Featured", SparkleIcon)}
           {item("/creators", "Creators", UsersThreeIcon)}
           <h3>Library</h3>
           {item("/saved", "Saved", BookmarkSimpleIcon)}

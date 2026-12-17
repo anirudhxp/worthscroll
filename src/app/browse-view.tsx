@@ -1,12 +1,11 @@
-import { Featured } from "./featured";
 import { VideoFilters } from "./video-filters";
+import { Description } from "./description";
 // Serve creator images directly from the YouTube CDN without an optimization proxy.
 /* eslint-disable @next/next/no-img-element */
 
 import {
   BookmarkSimpleIcon,
   MegaphoneSimpleIcon,
-  PlayIcon,
   HeartIcon,
   ArrowUpRightIcon,
   CaretRightIcon,
@@ -24,17 +23,6 @@ import {
 } from "@/lib/model";
 import { Shell } from "./shell";
 import { avatar, date } from "./card-meta";
-function links(s: string) {
-  return s.split(/(https?:\/\/[^\s<>]+)/g).map((x, i) =>
-    i % 2 ? (
-      <a key={i} href={x} rel="noopener noreferrer" target="_blank">
-        {x}
-      </a>
-    ) : (
-      x
-    ),
-  );
-}
 
 type Controls = typeof import("./controls");
 export type BrowseUI = {
@@ -256,10 +244,10 @@ export function BrowseView({
   function body() {
     if (config.maintenance) return <h1>Back soon for more discoveries.</h1>;
     if (!page) {
-      const picks = data.picks || [];
       const { banner } = config;
       return (
         <>
+          <h1 className="sr-only">Home</h1>
           {banner?.enabled &&
             banner.message &&
             banner.label &&
@@ -285,48 +273,6 @@ export function BrowseView({
                 </button>
               </section>
             )}
-          {config.hero && picks.length > 0 && (
-            <Featured>
-              {picks.map((v, i) => {
-                const c = channel(v),
-                  title = preview && !i ? "Our Planet: One Planet" : v.title;
-                return (
-                  <div key={v.id} className="slide">
-                    <Link
-                      className="thumb"
-                      href={"/watch/" + v.id}
-                      aria-label={"Watch " + title}
-                    >
-                      <img
-                        alt=""
-                        loading="lazy"
-                        src={preview && !i ? "/peak.jpg" : v.thumbnail}
-                      />
-                      <span>{duration(v.seconds)}</span>
-                      <div className="playPick">
-                        <PlayIcon weight="fill" size={18} /> Watch now
-                      </div>
-                    </Link>
-                    <div className="cardInfo">
-                      <Link href={"/creator/" + c.id} aria-label={c.name}>
-                        {avatar(c)}
-                      </Link>
-                      <div className="min-w-0">
-                        <Link className="title" href={"/watch/" + v.id}>
-                          {title}
-                        </Link>
-                        <small>
-                          <Link href={"/creator/" + c.id}>{c.name}</Link>{" "}
-                          <b>·</b> {category(v)}
-                        </small>
-                      </div>
-                      {toggle("saved", v.id, true)}
-                    </div>
-                  </div>
-                );
-              })}
-            </Featured>
-          )}
           {u && p.personal && (
             <>
               <h2>For you</h2>
@@ -354,6 +300,13 @@ export function BrowseView({
         </>
       );
     }
+    if (page === "featured")
+      return (
+        <>
+          <h1>Featured</h1>
+          {feed()}
+        </>
+      );
     if (page === "creators" || (page === "following" && u))
       return (
         <>
@@ -389,7 +342,7 @@ export function BrowseView({
           {c.description && (
             <details>
               <summary>Channel description</summary>
-              <p>{links(c.description)}</p>
+              <Description text={c.description} />
             </details>
           )}
           <h2>Videos</h2>
@@ -430,7 +383,7 @@ export function BrowseView({
             {v.description && (
               <details>
                 <summary>Original description</summary>
-                <p>{links(v.description)}</p>
+                <Description text={v.description} />
               </details>
             )}
             <details>

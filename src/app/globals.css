@@ -62,10 +62,6 @@ header,
 .row,
 nav a,
 .searchBox,
-.pickHeading,
-.pickHeading h1,
-.playPick,
-.pager,
 .person,
 .sectionTitle,
 .sectionTitle a,
@@ -101,8 +97,7 @@ header {
   gap: 9px;
 }
 .btn,
-.icon,
-.pager button {
+.icon {
   justify-content: center;
   border-radius: var(--radius-md);
   white-space: nowrap;
@@ -110,8 +105,7 @@ header {
   display: inline-flex;
   align-items: center;
 }
-.icon,
-.pager button {
+.icon {
   width: 36px;
   height: 36px;
   flex-shrink: 0;
@@ -333,7 +327,6 @@ main {
     margin: -7px -7px 0 0;
   }
 }
-.skeletonHero,
 .skeletonCard .avatar,
 .skeletonLine {
   background: var(--soft);
@@ -405,112 +398,14 @@ small b {
   color: white;
   text-shadow: none;
 }
-.pickHeading {
-  justify-content: space-between;
-  margin: 4px 0 16px;
-  min-height: 36px;
-}
-.pickHeading h1 {
-  margin: 0;
-  font-size: 25px;
-}
-.pickHeading h1 svg {
-  color: var(--accent);
-}
-.pickTrack {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px;
-}
-.slide:nth-child(n + 3) {
-  display: none;
-}
-.slide .title {
-  font-size: clamp(17px, 1.5vw, 22px);
-  line-height: 1.25;
-}
-.slide .cardInfo small {
-  margin-top: 5px;
-  overflow-wrap: anywhere;
-}
-.slide .cardInfo .icon {
-  width: 36px;
-  height: 36px;
-  background: var(--soft);
-}
-.slide .cardInfo .icon:hover {
-  color: var(--accent);
-}
-.slide .avatar {
-  width: 40px;
-  height: 40px;
-}
-.slide .thumb:hover img {
-  transform: none;
-}
-.playPick {
-  position: absolute;
-  inset: auto auto 12px 12px;
-  padding: 9px 14px;
-  border-radius: var(--radius-md);
-  color: white;
-  background: #101114e6;
-  font-weight: 600;
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.slide .thumb:is(:hover, :focus-visible) .playPick {
-  opacity: 1;
-}
-.pager {
-  gap: 0;
-}
-.pager button:not(.dot) {
-  background: var(--soft);
-}
-.pager button:first-child {
-  margin-right: 8px;
-}
-.pager button:last-child {
-  margin-left: 8px;
-}
-.pager .dot {
-  width: 16px;
-}
-.dot:before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-md);
-  background: var(--muted);
-  opacity: .5;
-}
-.dot[aria-current="true"]:before,
-.dot:hover:before {
-  background: var(--accent);
-  opacity: 1;
-}
-.dot[aria-current="true"]:before {
-  width: 14px;
-}
-@media (min-width: 741px) {
-  .hero[data-count="2"] .pager {
-    display: none;
-  }
-  .slide:only-child {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-    align-items: center;
-    gap: 24px;
-  }
-  .slide:only-child .cardInfo {
-    margin-top: 0;
-  }
-}
 .sectionTitle {
   justify-content: space-between;
   margin: 34px 0 19px;
+}
+main > .sectionTitle:first-child,
+main > .sr-only + :is(h2, .sectionTitle),
+main > .homeBanner + :is(h2, .sectionTitle) {
+  margin-top: 8px;
 }
 .sectionTitle h2 {
   margin: 0;
@@ -615,6 +510,13 @@ p a,
 .prose a,
 .watch a:hover {
   color: var(--accent);
+}
+.description a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.description a:hover {
+  color: var(--ink);
 }
 .more {
   display: flex;
@@ -825,26 +727,6 @@ main details[open] > summary:before {
   kbd {
     display: none;
   }
-  .pickTrack {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .slide:nth-child(n + 2) {
-    display: none;
-  }
-  .pickHeading h1 {
-    font-size: 20px;
-    gap: 6px;
-  }
-  .pickHeading {
-    gap: 4px;
-    margin-bottom: 12px;
-  }
-  .slide .title {
-    font-size: 18px;
-  }
-  .gridVideos {
-    gap: 24px 14px;
-  }
   .sectionTitle {
     margin: 26px 0 16px;
   }
@@ -866,10 +748,6 @@ main details[open] > summary:before {
   .watch h1 {
     font-size: 21px;
   }
-}
-@media (max-width: 365px) {
-  .pager .dot { display: none; }
-  .pager button:last-child { margin-left: 0; }
 }
 @media (max-width: 600px) {
   .gridVideos {

@@ -1,11 +1,37 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { render } from "../src/generated/reader.cjs";
 import Loading from "../src/app/loading-view";
+import { Description } from "../src/app/description";
 import { test, expect } from "@playwright/test";
 import { recommend, defaults, settings } from "../src/lib/model";
 import { sample } from "../src/lib/sample";
 import { parseURL } from "../src/lib/youtube";
+test("description links keep their visible text and open web URLs only", async ({
+  page,
+}) => {
+  const text =
+    "See (https://example.org/wiki/Film_(2024)).\nwww.example.org/watch?a=1&b=2, youtu.be/abc!\nHTTP://example.com/test user@example.org javascript:alert(1) <script>bad()</script>";
+  await page.setContent(
+    renderToStaticMarkup(createElement(Description, { text })),
+  );
+  expect(await page.locator("p").textContent()).toBe(text);
+  expect(
+    await page
+      .locator("a")
+      .evaluateAll((links) =>
+        links.map((link) => (link as HTMLAnchorElement).href),
+      ),
+  ).toEqual([
+    "https://example.org/wiki/Film_(2024)",
+    "https://www.example.org/watch?a=1&b=2",
+    "https://youtu.be/abc",
+    "http://example.com/test",
+  ]);
+  await expect(page.locator('a[target="_blank"][rel~="noopener"]')).toHaveCount(
+    4,
+  );
+  await expect(page.locator("script")).toHaveCount(0);
+});
 test("reject invalid sources and normalize video links", () => {
   for (const s of [
     "https://www.youtube.com/shorts/GfO-3Oir-qM",
@@ -29,7 +55,13 @@ test("recommendations explain follows and exclude watched or dismissed videos", 
 });
 test("browse, search, view and restrict access", async ({ page, request }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".hero h1")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Recently added" }),
+  ).toBeVisible();
+  await expect(page.locator(".hero, .pickTrack")).toHaveCount(0);
+  await expect(page.locator("article .title").first()).toHaveText(
+    sample.videos[0].title,
+  );
   const scripts = page.locator("script[src]");
   await expect(scripts).toHaveCount(1);
   await expect(scripts).toHaveAttribute("src", /^\/reader\.js\?v=/);
@@ -44,19 +76,14 @@ test("browse, search, view and restrict access", async ({ page, request }) => {
     .getByRole("button", { name: "Load more" })
     .scrollIntoViewIfNeeded();
   const result = await (await batch).json();
-  expect(result.items).toHaveLength(1);
+  expect(result.items).toHaveLength(2);
   expect(result.next).toBe("");
   expect(result.items[0]).not.toHaveProperty("description");
   expect((await request.get("/api/feed?cursor=invalid")).status()).toBe(400);
-  await expect(page.locator("article")).toHaveCount(13);
-  const picks = page.locator(".pickTrack .slide:visible .title");
-  await expect(picks).toHaveCount(2);
-  const [first, second] = await picks.allTextContents();
-  expect(first).not.toBe(second);
-  await page.getByLabel("Next pick").click();
-  await expect(picks.first()).toHaveText(second);
-  await page.getByLabel("Previous pick").click();
-  await expect(picks).toHaveText([first, second]);
+  await expect(page.locator("article")).toHaveCount(14);
+  await expect(page.locator("article .title")).toHaveText(
+    sample.videos.map((v) => v.title),
+  );
   await page.locator("#q").fill("black holes");
   await page.locator("#q").press("Enter");
   await expect(page.locator("article")).toHaveCount(1);
@@ -77,11 +104,9 @@ for (const width of [1440, 820, 375])
     await page.setViewportSize({ width, height: 920 });
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    const visible = page.locator(".pickTrack .slide:visible");
+    const visible = page.locator(".gridVideos article:visible");
     await page
-      .locator(
-        ".pickTrack .slide:visible .thumb img, .gridVideos article:nth-child(-n+3) .thumb img",
-      )
+      .locator(".gridVideos article:nth-child(-n+3) .thumb img")
       .evaluateAll((images) =>
         Promise.all(
           images.map((image) =>
@@ -89,7 +114,7 @@ for (const width of [1440, 820, 375])
           ),
         ),
       );
-    await expect(visible).toHaveCount(width <= 740 ? 1 : 2);
+    await expect(visible).toHaveCount(12);
     const sizes = await visible
       .locator(".thumb")
       .evaluateAll((items) =>
@@ -155,11 +180,7 @@ test("loading placeholders match the responsive video grid", async ({
     await expect(
       page.locator(".skeletonCard:visible .skeletonLine:visible"),
     ).toHaveCount(count * 3);
-    const picks = width <= 740 ? 1 : 2;
-    await expect(page.locator(".skeletonHero:visible")).toHaveCount(picks);
-    await expect(
-      page.locator(".pickTrack .cardInfo .skeletonLine:visible"),
-    ).toHaveCount(picks * 3);
+    await expect(page.locator(".skeletonHero")).toHaveCount(0);
     await expect(page.locator(".skeletonLine").first()).toHaveCSS(
       "animation-name",
       "none",
@@ -173,15 +194,14 @@ test("loading placeholders match the responsive video grid", async ({
         .locator(".thumb")
         .first()
         .evaluate((el) => getComputedStyle(el).backgroundColor);
-      await expect(page.locator(".skeletonHero").first()).toHaveCSS(
-        "background-color",
-        color,
-      );
+      await expect(
+        page.locator(".skeletonCard .skeletonLine").first(),
+      ).toHaveCSS("background-color", color);
     }
   }
 });
 
-test("guest refresh rotates picks and recommendations without changing the recent feed", async ({
+test("guest refresh rotates watch recommendations without changing the recent feed", async ({
   page,
 }) => {
   let loads = 0;
@@ -189,15 +209,12 @@ test("guest refresh rotates picks and recommendations without changing the recen
     if (request.url().includes("/api/feed")) loads++;
   });
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  const hero = page.locator(".hero .thumb").first();
-  const initial = await hero.getAttribute("href");
   const recent = await page.locator("article .title").allTextContents();
   await page.reload({ waitUntil: "domcontentloaded" });
-  expect(await hero.getAttribute("href")).not.toBe(initial);
   expect(await page.locator("article .title").allTextContents()).toEqual(
     recent,
   );
-  await hero.click();
+  await page.locator("article .thumb").first().click();
   const titles = page.locator("[data-recommendations] article .title");
   await expect(titles.first()).toBeVisible();
   const before = await titles.allTextContents();
@@ -265,40 +282,30 @@ test("a guest can hide the homepage announcement until local midnight", async ({
   await expect(banner).toHaveCount(0);
 });
 
-test("one pick uses the full row and two only need controls on mobile", async ({
+test("Featured opens a dedicated guest feed of only featured videos", async ({
   page,
 }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  for (const count of [1, 2]) {
-    const markup = render({
-      parts: [],
-      query: {},
-      current: 1,
-      preview: true,
-      data: { ...sample, picks: sample.videos.slice(0, count) },
-    });
-    await page.route(
-      "**/pick-preview",
-      (route) => route.fulfill({ contentType: "text/html", body: markup! }),
-      { times: 1 },
+  const link = page.getByRole("link", { name: "Featured", exact: true });
+  await link.click();
+  await expect(page).toHaveURL(/\/featured$/);
+  await expect(link).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "Featured" })).toBeVisible();
+  await expect(page.locator("article .title")).toHaveText(
+    sample.videos.filter((v) => v.featured).map((v) => v.title),
+  );
+  await expect(page.locator("script[src]")).toHaveCount(1);
+  await expect(page.locator(".more")).toHaveCount(0);
+  await page
+    .locator("article .thumb img")
+    .evaluateAll((images) =>
+      Promise.all(
+        images.map((img) =>
+          (img as HTMLImageElement).decode().catch(() => null),
+        ),
+      ),
     );
-    await page.goto("/pick-preview", { waitUntil: "domcontentloaded" });
-    for (const width of [1440, 375]) {
-      await page.setViewportSize({ width, height: 920 });
-      await expect(page.locator(".slide:visible")).toHaveCount(
-        width === 375 ? 1 : count,
-      );
-      await expect(page.locator(".pager:visible")).toHaveCount(
-        width === 375 && count === 2 ? 1 : 0,
-      );
-      if (count === 1)
-        expect(
-          await page
-            .locator(".slide")
-            .evaluate((el) => el.clientWidth === el.parentElement!.clientWidth),
-        ).toBe(true);
-    }
-  }
+  await page.screenshot({ path: "test-results/featured.jpg" });
 });
 
 test("sidebar dice opens another active category without loading the icon picker", async ({
