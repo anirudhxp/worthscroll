@@ -474,6 +474,8 @@ export function BrowseView({
       );
     }
     if (["category", "explore", "search"].includes(page)) {
+      if (page === "category" && !categories.some((c) => c.slug === id))
+        return notFound();
       const cat = page === "category" ? id : query.category;
       if (data.feed)
         return (

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { profile, historyIds, type viewer } from "@/lib/db";
-import { defaults } from "@/lib/model";
+import { defaults, type Profile } from "@/lib/model";
 import { cards, viewData } from "@/lib/feed";
 import { Other } from "./other";
 import { BrowseView } from "./browse-view";
@@ -17,10 +17,10 @@ export async function Browse({
   u: Awaited<ReturnType<typeof viewer>>;
 }) {
   const [page = ""] = parts;
-  const p = u ? await profile(u.id) : defaults;
+  const p: Profile = u ? await profile(u.id) : defaults;
   const history =
     u && (page === "history" || (p.personal && (!page || page === "watch")))
-      ? await historyIds(u.id)
+      ? (p.history ?? (await historyIds(u.id)))
       : [];
   const ids = !u
     ? undefined

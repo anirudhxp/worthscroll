@@ -16,7 +16,7 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
   );
   let count = 0,
     measure = false;
-  const fixtures = Array.from({ length: 26 }, (_, i) => ({
+  const fixtures = Array.from({ length: 250 }, (_, i) => ({
     id: "fixture" + String(i).padStart(4, "0"),
     title: "Example " + i,
     channel: "fixture",
@@ -31,6 +31,11 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     embeddable: true,
     reviewed: true,
   }));
+  let compact: string[] | undefined;
+  let legacy = fixtures.slice(90, 140).map((v) => v.id);
+  let writesToHistory = 0,
+    legacyOnly = false;
+  let measuredVideos = 0;
   const requests: {
     table: string;
     limit: number;
@@ -63,6 +68,27 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
         emailVerification: verified,
         labels,
       });
+    if (path.endsWith("/user_profiles/rows") && req.method === "PATCH") {
+      const payload = JSON.parse(raw);
+      if (payload.data.history) {
+        if (legacyOnly) {
+          res.statusCode = 400;
+          return send({
+            code: 400,
+            type: "row_invalid_structure",
+            message: "Unknown attribute: history",
+          });
+        }
+        compact = payload.data.history;
+        writesToHistory++;
+        return send({ rows: [{ history: compact }], total: 1 });
+      }
+    }
+    if (path.endsWith("/watch_history/rows") && req.method === "DELETE") {
+      expect(raw).toContain("alice");
+      legacy = [];
+      return send({ rows: [], total: 0 });
+    }
     if (
       req.method === "POST" ||
       req.method === "PUT" ||
@@ -91,7 +117,12 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     if (path.endsWith("/videos/rows")) videoReads++;
     if (path.endsWith("/user_profiles/rows/alice")) {
       profileReads++;
-      if (writes.length) return send({ saved });
+      if (writes.length)
+        return send({
+          saved,
+          history: compact,
+          $updatedAt: "2026-12-17T15:00:00Z",
+        });
     }
     if (path.endsWith("/videos/rows") || path.endsWith("/channels/rows")) {
       const filters = [...new URL(req.url!, origin).searchParams]
@@ -108,11 +139,12 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
           ?.values || [];
       if (measure && table === "videos" && !ids.length) {
         const limit = filters.find((f) => f.method === "limit")?.values[0];
-        // Signed-in pages have an independent personalization query.
-        return send({
-          rows:
-            limit === 96 ? [] : limit === 5 ? fixtures.slice(0, 3) : fixtures,
-        });
+        const after = filters.find((f) => f.method === "cursorAfter");
+        const featured = filters.find((f) => f.attribute === "featured");
+        const matches = fixtures.filter((v) => !featured || v.featured);
+        const batch = matches.slice(after ? 13 : 0).slice(0, limit);
+        measuredVideos += batch.length;
+        return send({ rows: batch });
       }
       if (table === "videos" && ids.length) {
         return send({
@@ -130,7 +162,10 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
       if (table === "channels" && ids.includes("fixture"))
         return send({ rows: [{ id: "fixture", name: "Fixture", avatar: "" }] });
     }
-    if (path.endsWith("/watch_history/rows")) historyReads++;
+    if (path.endsWith("/watch_history/rows")) {
+      historyReads++;
+      return send({ rows: legacy.map((video) => ({ video })) });
+    }
     if (path === "/v1/users") return send({ users: [], total: 1 });
     if (path.endsWith("/categories/rows"))
       return send({
@@ -245,22 +280,51 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
       follow: 5,
     });
     await page.context().addCookies((await request.storageState()).cookies);
+    const play = () => submit("history", { id: fixtures[14].id });
+    const played = await play();
+    expect(played.ok(), await played.text()).toBe(true);
+    expect(compact).toEqual([
+      fixtures[14].id,
+      ...fixtures.slice(90, 139).map((v) => v.id),
+    ]);
+    expect(legacy).toHaveLength(0);
+    const priorReads = historyReads;
+    expect((await play()).ok()).toBe(true);
+    expect(writesToHistory).toBe(1);
+    expect(historyReads).toBe(priorReads);
     measure = true;
     await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("article")).toHaveCount(12);
-    expect(count).toBeLessThanOrEqual(6);
+    await expect(page.locator("article")).toHaveCount(24);
+    expect(measuredVideos).toBe(14);
+    expect(count).toBeLessThanOrEqual(5);
+    expect(historyReads).toBe(priorReads);
     const first = count;
     await page
       .getByRole("button", { name: "Load more" })
       .scrollIntoViewIfNeeded();
-    await expect(page.locator("article")).toHaveCount(24);
-    expect(count).toBe(first);
+    await expect(page.locator("article")).toHaveCount(36);
+    expect(measuredVideos).toBe(27);
+    expect(count - first).toBe(2);
+    const afterScroll = count;
     const watch = await request.get(
       origin + "/reader/watch/" + fixtures[14].id,
     );
     expect(await watch.text()).toContain(fixtures[14].title);
-    expect(count - first).toBe(1);
+    expect(count - afterScroll).toBeLessThanOrEqual(1);
+    expect(measuredVideos).toBe(27);
     measure = false;
+    expect((await submit("clear")).ok()).toBe(true);
+    expect(compact).toEqual([]);
+    legacyOnly = true;
+    compact = undefined;
+    const fallback = await play();
+    expect(fallback.ok(), await fallback.text()).toBe(true);
+    expect(writes.at(-1)).toMatchObject({
+      user: "alice",
+      video: fixtures[14].id,
+    });
+    const badPath = await request.get(origin + "/watch/missing");
+    expect(badPath.status()).toBe(404);
     const approve = (
       table: string,
       id: string,
@@ -289,7 +353,7 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     await page.goto(origin + "/admin");
     await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
     await expect(page.locator(".searchBox")).toHaveCount(0);
-    expect(requests.every((r) => r.limit >= 1 && r.limit <= 96)).toBe(true);
+    expect(requests.every((r) => r.limit >= 1 && r.limit <= 24)).toBe(true);
     await page.screenshot({ path: "test-results/studio.jpg" });
     await page.getByRole("link", { name: "Settings" }).click();
     await page.getByRole("button", { name: "Save changes" }).click();

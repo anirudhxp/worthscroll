@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import Loading from "../src/app/loading";
+import Loading from "../src/app/loading-view";
 import { test, expect } from "@playwright/test";
 import { recommend, defaults, settings } from "../src/lib/model";
 import { sample } from "../src/lib/sample";
@@ -190,4 +190,38 @@ test("guest refresh rotates picks and recommendations without changing the recen
   expect(after[0]).not.toBe(before[0]);
   expect(after.sort()).toEqual(before.sort());
   expect(loads).toBe(0);
+});
+
+test("missing pages share the themed 404 and offer a route home", async ({
+  page,
+  request,
+}) => {
+  for (const path of [
+    "/watch/not-a-video",
+    "/creator/missing",
+    "/category/nothing",
+    "/explore/extra",
+    "/nothing-here",
+  ]) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(404);
+    expect(await response.text()).toContain("Page not found");
+  }
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/watch/not-a-video", { waitUntil: "domcontentloaded" });
+  await expect(
+    page.getByRole("heading", { name: /Page not found/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back home" })).toHaveAttribute(
+    "href",
+    "/",
+  );
+  await expect(
+    page.getByRole("link", { name: "Explore videos" }),
+  ).toHaveAttribute("href", "/explore");
+  await expect(page.locator("script[src]")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    360,
+  );
+  await page.screenshot({ path: "test-results/missing.jpg" });
 });

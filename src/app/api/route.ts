@@ -272,13 +272,18 @@ export async function POST(req: Request) {
         await recordWatch(user, id);
         return ok();
       }
+      const { data: p, version } = await readProfile(user);
+      forgetProfile(user);
       if (op === "clear") {
         await erase(user, "watch_history");
         forgetHistory(user);
+        if (
+          p.history?.length &&
+          !(await saveProfile(user, version, { history: [] }))
+        )
+          return conflict();
         return ok("", "Watch history cleared.");
       }
-      const { data: p, version } = await readProfile(user);
-      forgetProfile(user);
       if (op === "resetProfile") {
         await erase(user, "watch_history");
         forgetHistory(user);
@@ -288,6 +293,7 @@ export async function POST(req: Request) {
           theme: p.theme,
           display: p.display,
           saved: p.saved,
+          ...(p.history ? { history: [] } : {}),
         });
         return ok();
       }

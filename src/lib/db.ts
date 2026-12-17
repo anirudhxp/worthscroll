@@ -155,13 +155,13 @@ export function readCache<T>(load: (user: string) => Promise<T>) {
   };
 }
 const shared = globalThis as typeof globalThis & {
-  wsProfiles?: ReturnType<typeof readCache<Profile>>;
+  wsProfileVersion?: ReturnType<
+    typeof readCache<Awaited<ReturnType<typeof readProfile>>>
+  >;
   wsHistory?: ReturnType<typeof readCache<string[]>>;
 };
-const profiles = (shared.wsProfiles ??= readCache(
-  async (user) => (await readProfile(user)).data,
-));
-export const profile = profiles.read;
+const profiles = (shared.wsProfileVersion ??= readCache(readProfile));
+export const profile = async (user: string) => (await profiles.read(user)).data;
 export function preferenceHash(p: Profile, name: string) {
   return createHash("sha256")
     .update(
@@ -222,7 +222,48 @@ export async function saveProfile(
   }
 }
 
+// Upgrade an existing account on its next play, without a bulk migration.
+let missingColumnUntil = 0;
 export async function recordWatch(user: string, video: string) {
+  if (Date.now() < missingColumnUntil) return recordLegacyWatch(user, video);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data, version } = await profiles.read(user);
+    const previous = data.history ?? (await historyIds(user));
+    if (data.history?.[0] === video) return;
+    const history = [video, ...previous.filter((id) => id !== video)].slice(
+      0,
+      maxHistory,
+    );
+    try {
+      if (!(await saveProfile(user, version, { history }))) continue;
+    } catch (error) {
+      if (!(error instanceof AppwriteException)) throw error;
+      if (error.code === 409) continue;
+      // Existing installs can keep using per-video rows until the optional column is added.
+      if (
+        error.code !== 400 ||
+        !/history/i.test(error.message) ||
+        !/unknown|not found|does not exist/i.test(error.message)
+      )
+        throw error;
+      missingColumnUntil = Date.now() + 60000;
+      return recordLegacyWatch(user, video);
+    }
+    if (!data.history) {
+      forgetHistory(user);
+      if (previous.length)
+        await db().deleteRows({
+          databaseId,
+          tableId: "watch_history",
+          queries: [...mine(user), Query.equal("video", previous)],
+        });
+    }
+    return;
+  }
+  throw Error("Concurrent playback updates");
+}
+
+async function recordLegacyWatch(user: string, video: string) {
   const tableId = "watch_history";
   await put(tableId, key(user + ":" + video), {
     user,

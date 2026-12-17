@@ -1,5 +1,14 @@
 import { render } from "@/generated/reader.cjs";
 import { viewData } from "@/lib/feed";
+function missingPage() {
+  return new Response(render(null), {
+    status: 404,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "private, no-cache",
+    },
+  });
+}
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ path: string[] }> },
@@ -14,11 +23,11 @@ export async function GET(
           : []
     ).includes(path[0])
   )
-    return new Response(null, { status: 404 });
+    return missingPage();
   const query = Object.fromEntries(new URL(request.url).searchParams);
   const html = render(await viewData(path, query));
-  return new Response(html || "Not found", {
-    status: html ? 200 : 404,
+  if (!html) return missingPage();
+  return new Response(html, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "private, no-cache",

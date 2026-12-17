@@ -16,7 +16,10 @@ export async function GET(
   { params }: { params: Promise<{ view: string }> },
 ) {
   if ((await params).view !== "home")
-    return new Response(null, { status: 404 });
+    return new Response(render(null), {
+      status: 404,
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    });
   const html = render(await viewData([], {}));
   return new Response(html, {
     headers: { "Content-Type": "text/html; charset=utf-8" },

@@ -76,6 +76,7 @@ const schema = {
       saved: "Array",
       follows: "Array",
       dismissed: "Array",
+      history: "Array",
     },
     ["!user"],
   ],

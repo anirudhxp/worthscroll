@@ -44,7 +44,7 @@ export const defaults = {
   theme: "dark",
   display: "grid",
 };
-export type Profile = typeof defaults;
+export type Profile = typeof defaults & { history?: string[] | null };
 export const weights = {
   follow: 6,
   liked: 3,

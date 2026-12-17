@@ -1228,3 +1228,23 @@ main label:has(> input[type="checkbox"]:focus-visible) {
     text-decoration: underline;
   }
 }
+
+.missingPage {
+  display: flex;
+  min-height: 100svh;
+  padding: 32px 20px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.missingCode {
+  display: block;
+  font-size: clamp(76px, 16vw, 120px);
+  line-height: 1;
+  margin-bottom: 12px;
+}
+.missingPage .row {
+  justify-content: center;
+  flex-wrap: wrap;
+}

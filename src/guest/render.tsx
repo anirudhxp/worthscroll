@@ -8,6 +8,7 @@ import {
 } from "@phosphor-icons/react/ssr";
 import { BrowseView, type BrowseUI, type ViewData } from "../app/browse-view";
 import { CardSkeletons } from "../app/skeletons";
+import NotFound from "../app/not-found";
 import { defaults } from "../lib/model";
 
 const ui: BrowseUI = {
@@ -112,7 +113,7 @@ const ui: BrowseUI = {
 };
 declare const ASSET_VERSION: string;
 const missing = Error("Missing public record");
-export function render(view: ViewData) {
+export function render(view: ViewData | null) {
   try {
     return (
       "<!doctype html>" +
@@ -125,7 +126,10 @@ export function render(view: ViewData) {
               content="width=device-width,initial-scale=1"
             />
             <meta name="referrer" content="strict-origin-when-cross-origin" />
-            <title>WorthScroll</title>
+            <title>
+              {view ? "WorthScroll" : "Page not found · WorthScroll"}
+            </title>
+            {!view && <meta name="robots" content="noindex" />}
             <meta
               name="description"
               content="Made by humans. Worth your time."
@@ -147,19 +151,23 @@ export function render(view: ViewData) {
               rel="stylesheet"
               href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap"
             />
-            <script defer src={"/reader.js?v=" + ASSET_VERSION} />
+            {view && <script defer src={"/reader.js?v=" + ASSET_VERSION} />}
           </head>
           <body>
-            <BrowseView
-              {...view}
-              ui={ui}
-              p={defaults}
-              u={null}
-              history={[]}
-              notFound={() => {
-                throw missing;
-              }}
-            />
+            {view ? (
+              <BrowseView
+                {...view}
+                ui={ui}
+                p={defaults}
+                u={null}
+                history={[]}
+                notFound={() => {
+                  throw missing;
+                }}
+              />
+            ) : (
+              <NotFound />
+            )}
           </body>
         </html>,
       )
