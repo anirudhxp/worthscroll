@@ -1,3 +1,16 @@
+import { Select } from "@/app/select";
+import { PreferenceTabs } from "./preferences";
+import { icons } from "./shell";
+import {
+  CheckCircleIcon,
+  ArrowUpRightIcon,
+  BookmarkSimpleIcon,
+  HeartIcon,
+  ClockCounterClockwiseIcon,
+  UsersThreeIcon,
+  PaperPlaneTiltIcon,
+  SignOutIcon,
+} from "@phosphor-icons/react/ssr";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Catalog, Profile } from "@/lib/model";
@@ -81,13 +94,13 @@ export async function Other({
           </label>
           <label>
             Suggested category
-            <select name="category">
+            <Select name="category">
               {data.categories.map((c) => (
                 <option key={c.slug} value={c.slug}>
                   {c.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label>
             Why is it worth watching?
@@ -113,128 +126,227 @@ export async function Other({
         )}
       </section>
     );
-  if (u && page === "account")
+  if (u && page === "account") {
+    const tags = Array.from(new Set(data.videos.flatMap((v) => v.tags))).sort();
+    const links = [
+      ["Saved videos", "saved", BookmarkSimpleIcon, p.saved.length],
+      ["Liked videos", "liked", HeartIcon, p.likes.length],
+      ["Following", "following", UsersThreeIcon, p.follows.length],
+      ["Watch history", "history", ClockCounterClockwiseIcon, null],
+      ["My submissions", "submit", PaperPlaneTiltIcon, null],
+    ] as const;
     return (
-      <section className="prose">
-        <h1>Your account</h1>
-        {u.email}
-        {!u.verified && (
-          <Form op="resend">
-            <button className="btn">Resend verification email</button>
+      <section className="settingsPage">
+        <div className="settingsHeading">
+          <h1>My account</h1>
+          <Form op="logout">
+            <button className="btn">
+              <SignOutIcon size={18} />
+              Sign out
+            </button>
           </Form>
-        )}
-        <div className="row my-5">
-          {["following", "saved", "liked", "history", "submit"].map((x) => (
-            <Link className="capitalize" key={x} href={"/" + x}>
-              {x}
-            </Link>
-          ))}
         </div>
-        <Form op="preferences" className="stack">
-          <label>
-            Display name
-            <input name="name" required defaultValue={u.name} />
-          </label>
-          <label>
-            Theme
-            <select name="theme" defaultValue={p.theme}>
-              {["system", "light", "dark"].map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Layout
-            <select name="display" defaultValue={p.display}>
-              <option>grid</option>
-              <option>compact</option>
-            </select>
-          </label>
-          <h2>Recommendations</h2>
-          <label>
-            <input
-              type="checkbox"
-              name="personal"
-              defaultChecked={p.personal}
-            />
-            Personalize recommendations
-          </label>
-          <p>
-            We add points for followed creators, likes, interests, shared tags,
-            recent categories, editor picks and unfamiliar topics. We skip
-            watched and dismissed videos. Turn this off to see editorial and
-            related suggestions only.
-          </p>
-          <strong>Categories</strong>
-          <div className="row">
-            {data.categories.map((c) => (
-              <label key={c.slug}>
+        <div className="identity">
+          <span className="initials">
+            {(u.name || u.email)
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((n) => n[0])
+              .join("")
+              .toUpperCase()}
+          </span>
+          <div>
+            <strong>
+              {u.name}{" "}
+              {u.verified && (
+                <CheckCircleIcon
+                  size={19}
+                  weight="fill"
+                  aria-label="Verified email"
+                />
+              )}
+            </strong>
+            <small>{u.email}</small>
+          </div>
+          {!u.verified && (
+            <Form op="resend">
+              <button className="btn">Resend verification email</button>
+            </Form>
+          )}
+        </div>
+        <PreferenceTabs
+          profile={
+            <>
+              <h2>Profile & appearance</h2>
+              <div className="settingsFields">
+                <label>
+                  Display name
+                  <input
+                    name="name"
+                    required
+                    pattern={String.raw`.*\S.*`}
+                    maxLength={120}
+                    autoComplete="name"
+                    defaultValue={u.name}
+                  />
+                </label>
+                <label>
+                  Theme
+                  <Select name="theme" defaultValue={p.theme} key={p.theme}>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                  </Select>
+                </label>
+                <label>
+                  Video layout
+                  <Select name="display" defaultValue={p.display}>
+                    <option value="grid">Grid</option>
+                    <option value="compact">Compact</option>
+                  </Select>
+                </label>
+              </div>
+            </>
+          }
+          interests={
+            <div key={JSON.stringify([p.personal, p.interests, p.tags])}>
+              <h2>Recommendations</h2>
+              <p>
+                Choose what you’d like to see more of. You can pick multiple
+                topics.
+              </p>
+              <label className="personalChoice">
                 <input
                   type="checkbox"
-                  name="interests"
-                  value={c.slug}
-                  defaultChecked={p.interests.includes(c.slug)}
+                  name="personal"
+                  defaultChecked={p.personal}
                 />
-                {c.name}
+                Personalize recommendations
               </label>
-            ))}
-          </div>
-          <strong>Tags</strong>
-          <div className="row">
-            {Array.from(new Set(data.videos.flatMap((v) => v.tags))).map(
-              (t) => (
-                <label key={t}>
-                  <input
-                    type="checkbox"
-                    name="tags"
-                    value={t}
-                    defaultChecked={p.tags.includes(t)}
-                  />
-                  {t}
-                </label>
-              ),
-            )}
-          </div>
-          <button className="btn primary">Save preferences</button>
-        </Form>
-        <div className="row">
-          <Form op="clear" confirm="Clear your watch history?">
-            <button className="btn">Clear history</button>
-          </Form>
-          <Form
-            op="resetProfile"
-            confirm="Clear history, likes, follows, interests and dismissals? Saved videos will stay."
-          >
-            <button className="btn">Reset personalization</button>
-          </Form>
-          <Form op="logout">
-            <button className="btn">Sign out</button>
-          </Form>
-        </div>
-        <details>
-          <summary>Delete account</summary>
-          <Form
-            op="delete"
-            className="stack"
-            confirm="Permanently delete your account and personal data?"
-          >
-            <input
-              name="password"
-              type="password"
-              required
-              placeholder="Current password"
-            />
-            <input
-              name="confirm"
-              required
-              pattern="DELETE"
-              placeholder="Type DELETE"
-            />
-            <button className="btn">Delete permanently</button>
-          </Form>
-        </details>
+              <fieldset>
+                <legend>Categories</legend>
+                <div className="choices">
+                  {data.categories.map((c) => {
+                    const Icon =
+                      icons[c.icon as keyof typeof icons] || icons.Hash;
+                    return (
+                      <label key={c.slug}>
+                        <input
+                          type="checkbox"
+                          name="interests"
+                          value={c.slug}
+                          defaultChecked={p.interests.includes(c.slug)}
+                        />
+                        <Icon size={21} weight="duotone" />
+                        {c.name}
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              {tags.length > 0 && (
+                <fieldset>
+                  <legend>Tags</legend>
+                  <div className="row">
+                    {tags.map((t) => (
+                      <label key={t}>
+                        <input
+                          type="checkbox"
+                          name="tags"
+                          value={t}
+                          defaultChecked={p.tags.includes(t)}
+                        />
+                        {t}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              <details>
+                <summary>How recommendations work</summary>
+                <p>
+                  We use your follows, likes, interests, shared tags and recent
+                  viewing, along with editor picks and unfamiliar topics.
+                  Personalized suggestions skip watched and dismissed videos.
+                  Turn personalization off to see editorial and related
+                  suggestions only.
+                </p>
+              </details>
+            </div>
+          }
+          library={
+            <>
+              <h2>Your library</h2>
+              <div className="libraryLinks">
+                {links.map(([name, path, Icon, count]) => (
+                  <Link href={"/" + path} key={path}>
+                    <Icon size={22} weight="duotone" />
+                    {name}
+                    <span>{count}</span>
+                    <ArrowUpRightIcon size={18} />
+                  </Link>
+                ))}
+              </div>
+            </>
+          }
+          privacy={
+            <>
+              <h2>Privacy & data</h2>
+              <div className="dataAction">
+                <div>
+                  <strong>Watch history</strong>
+                  <p>
+                    Remove the record of videos you’ve played while signed in.
+                  </p>
+                </div>
+                <Form op="clear" confirm="Clear your watch history?">
+                  <button className="btn">Clear history</button>
+                </Form>
+              </div>
+              <div className="dataAction">
+                <div>
+                  <strong>Personalization</strong>
+                  <p>
+                    Clear history, likes, follows, interests and dismissals.
+                    Keep saved videos and display preferences.
+                  </p>
+                </div>
+                <Form
+                  op="resetProfile"
+                  confirm="Clear history, likes, follows, interests and dismissals? Saved videos will stay."
+                >
+                  <button className="btn">Reset personalization</button>
+                </Form>
+              </div>
+              <details className="danger">
+                <summary>Delete account</summary>
+                <Form
+                  op="delete"
+                  className="stack"
+                  confirm="Permanently delete your account and personal data?"
+                >
+                  <label>
+                    Current password
+                    <input
+                      name="password"
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                    />
+                  </label>
+                  <label>
+                    Type DELETE to confirm
+                    <input name="confirm" required pattern="DELETE" />
+                  </label>
+                  <button className="btn">Delete permanently</button>
+                </Form>
+              </details>
+            </>
+          }
+        />
       </section>
     );
+  }
   const names: Record<string, string> = {
     login: "Sign in",
     register: "Create account",
@@ -284,17 +396,20 @@ export async function Other({
             />
           </label>
         )}
-        <button className="btn primary">{names[op]}</button>
+        <div className="authActions">
+          <button className="btn primary">{names[op]}</button>
+          {(op === "login" || op === "register") && (
+            <Link href="/forgot">Forgot password?</Link>
+          )}
+        </div>
       </Form>
-      <div className="row">
-        {["login", "register", "forgot"]
-          .filter((x) => x !== op)
-          .map((x) => (
-            <Link key={x} href={"/" + x}>
-              {names[x]}
-            </Link>
-          ))}
-      </div>
+      <p className="authPrompt">
+        {op === "login" ? (
+          <>Don’t have an account? <Link href="/register">Create account</Link></>
+        ) : (
+          <>Already have an account? <Link href="/login">Sign in</Link></>
+        )}
+      </p>
     </section>
   );
 }

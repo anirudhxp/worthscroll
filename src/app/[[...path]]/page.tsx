@@ -1,3 +1,4 @@
+import {Select} from "@/app/select"
 // Serve creator images directly from the YouTube CDN without an optimization proxy.
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
@@ -35,7 +36,7 @@ import {
 import { Shell } from "../shell";
 import { Form, Slides, Player } from "../controls";
 import { Other } from "../other";
-import { Admin } from "../admin";
+
 type Props = {
   params: Promise<{ path?: string[] }>;
   searchParams: Promise<Record<string, string | string[]>>;
@@ -235,7 +236,7 @@ export default async function Page({ params, searchParams }: Props) {
           aria-label="Search"
           defaultValue={q}
         />
-        <select
+        <Select
           aria-label="Category"
           name="category"
           defaultValue={query.category}
@@ -246,32 +247,29 @@ export default async function Page({ params, searchParams }: Props) {
               {c.name}
             </option>
           ))}
-        </select>
-        <select aria-label="Creator" name="creator" defaultValue={creator}>
+        </Select>
+        <Select aria-label="Creator" name="creator" defaultValue={creator}>
           <option value="">All creators</option>
           {channels.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
-        </select>
+        </Select>
         <label>
           Since <input type="date" name="since" defaultValue={since} />
         </label>
-        <select name="sort" aria-label="Sort by" defaultValue={sort}>
+        <Select name="sort" aria-label="Sort by" defaultValue={sort}>
           <option value="">Relevance</option>
           <option value="new">Newest</option>
           <option value="added">Recently added</option>
-        </select>
+        </Select>
         <button className="btn primary">Apply</button>
       </form>
     );
   }
   async function body() {
-    if (page === "admin") {
-      if (!u?.isAdmin) notFound();
-      return <Admin query={query} />;
-    }
+
     if (config.maintenance) return <h1>Back soon for more discoveries.</h1>;
     if (!page) {
       const picks = videos.filter((v) => v.featured);

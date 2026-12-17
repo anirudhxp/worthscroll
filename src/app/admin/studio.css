@@ -1,0 +1,551 @@
+.studio {
+  --bar: 70px;
+  --gutter: clamp(20px, 3vw, 54px);
+  --hover: color-mix(in srgb, var(--soft) 68%, var(--bg));
+  min-height: 100dvh;
+  background: var(--soft);
+  color: var(--ink);
+}
+.studioBar,
+.studioBrand,
+.studioBar .visit,
+.studioTitle,
+.studioBox h2,
+.studioMetrics > div,
+.studio .wsLine,
+.studio summary,
+.studioFilter,
+.weights label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.studioBar {
+  height: var(--bar);
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  justify-content: space-between;
+  padding: 0 var(--gutter) 0 28px;
+  background: var(--bg);
+}
+.studioBrand {
+  font-size: 19px;
+  font-weight: 740;
+  letter-spacing: -0.8px;
+  gap: 9px;
+}
+.studioBrand span {
+  font-weight: 450;
+  color: var(--muted);
+  letter-spacing: -0.55px;
+}
+.studioBar .visit {
+  font-size: 13px;
+  font-weight: 550;
+  gap: 6px;
+  color: var(--muted);
+  margin-right: 8px;
+}
+.studioBar .visit:hover {
+  color: var(--accent);
+}
+.studioUser,
+.studioMetrics span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--peach);
+  color: var(--accent);
+}
+.studioUser {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-weight: 700;
+}
+.studioFrame {
+  display: grid;
+  grid-template-columns: 225px minmax(0, 1fr);
+  align-items: start;
+}
+.studioNav {
+  position: sticky;
+  top: var(--bar);
+  height: calc(100dvh - var(--bar));
+  overflow: auto;
+  background: var(--bg);
+  padding: 24px 16px;
+}
+.studioNav a {
+  color: var(--muted);
+  gap: 12px;
+  padding: 12px 14px;
+}
+.studioNav a:hover {
+  color: var(--ink);
+}
+.studioNav a[aria-current] {
+  color: var(--accent);
+  background: var(--peach);
+  font-weight: 650;
+}
+.studioNav b {
+  margin-left: auto;
+  background: var(--soft);
+  color: var(--ink);
+  padding: 1px 7px;
+  border-radius: var(--radius-md);
+  font-size: 12px;
+}
+.studio .studioMain {
+  margin: 0 auto;
+  min-width: 0;
+  width: 100%;
+  max-width: 1440px;
+  padding: 34px var(--gutter) 72px;
+}
+.studioTitle {
+  justify-content: space-between;
+  margin-bottom: 26px;
+  flex-wrap: wrap;
+}
+.studioTitle h1 {
+  margin: 0;
+  letter-spacing: -0.045em;
+  font-size: clamp(26px, 2.25vw, 36px);
+}
+.studioBox,
+.studioMetrics > div,
+.studio details.studioBox {
+  background: var(--bg);
+  border-radius: var(--radius-md);
+  padding: 23px 24px;
+  min-width: 0;
+  margin: 0;
+}
+.studioBox h2 {
+  font-size: 18px;
+  margin: 0 0 18px;
+  letter-spacing: -0.03em;
+  gap: 9px;
+}
+.studioBox h2 svg,
+.wsLine > svg,
+.studio summary > svg {
+  color: var(--muted);
+  flex: none;
+}
+.studio .importBox h2 svg,
+.studio .wsLine:hover > svg,
+.studioSide .studioBox:last-child .wsLine > svg:first-child {
+  color: var(--accent);
+}
+.studioMetrics,
+.studioOverview,
+.studioSide,
+.editorGrid,
+.studioSettings,
+.switches,
+.weights {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  align-items: start;
+}
+.studioMetrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 22px;
+}
+.studioMetrics > div {
+  gap: 17px;
+}
+.studioMetrics span {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+}
+.studioMetrics > div:nth-child(2) span {
+  background: light-dark(#efedff, #302d47);
+  color: light-dark(#6650b7, #b7aaff);
+}
+.studioMetrics > div:nth-child(3) span {
+  background: light-dark(#e3f6ef, #1a3733);
+  color: light-dark(#137662, #71d5bf);
+}
+.studioMetrics small {
+  font-size: 14px;
+  font-weight: 500;
+  margin: 0;
+}
+.studioMetrics strong {
+  display: block;
+  font-size: 32px;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.studioOverview {
+  grid-template-columns: minmax(0, 1.8fr) minmax(285px, 1fr);
+  gap: 22px;
+}
+.studio .wsLine,
+.studio summary {
+  padding: 14px 10px;
+  margin-inline: -10px;
+  border-radius: var(--radius-md);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.studio .wsLine:hover,
+.studio summary:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.wsLine > div,
+.recordName {
+  flex: 1;
+  min-width: 0;
+}
+.wsLine strong,
+.recordName {
+  font-weight: 620;
+}
+.wsLine strong,
+.recordName,
+.recordName small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+.wsLine small,
+.recordName small {
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--muted);
+}
+.wsLine b {
+  font-variant-numeric: tabular-nums;
+}
+.wsBadge {
+  display: inline-block;
+  color: var(--muted);
+  background: var(--soft);
+  text-transform: capitalize;
+  font-size: 12px;
+  line-height: 1.6;
+  font-weight: 580;
+  padding: 2px 9px;
+  border-radius: var(--radius-md);
+  white-space: nowrap;
+}
+.wsBadge:is(
+  [data-status="active"],
+  [data-status="approved"],
+  [data-status="accepted"],
+  [data-status="resolved"]
+) {
+  background: light-dark(#e3f6ef, #1a3733);
+  color: light-dark(#116952, #71d5bf);
+}
+.wsBadge[data-status="pending"] {
+  color: light-dark(#865217, #ffd38b);
+  background: light-dark(#fff2dd, #412e19);
+}
+.wsBadge:is([data-status="rejected"], [data-status="unavailable"]) {
+  background: var(--peach);
+  color: var(--accent);
+}
+.studio .wsEmpty {
+  text-align: center;
+  margin: 0;
+  padding: 50px 10px;
+  color: var(--muted);
+}
+.studioMain > .studioBox + .studioBox {
+  margin-top: 18px;
+}
+.studio .importBox input {
+  flex: 1;
+  min-width: min(100%, 240px);
+}
+.importBox small {
+  margin-top: 11px;
+}
+.studio details {
+  scroll-margin-top: calc(var(--bar) + 22px);
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.studio details summary:before {
+  content: none;
+}
+.studio summary > svg:last-child {
+  margin-left: auto;
+}
+.studio details[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.studio details[open] > summary {
+  color: var(--accent);
+}
+.studio details.studioBox {
+  padding-block: 7px;
+}
+.studio details[open] .recordName {
+  white-space: normal;
+}
+.studioFilter {
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  gap: 9px;
+}
+.studioFilter label {
+  position: relative;
+  flex: 1;
+  min-width: min(100%, 180px);
+}
+.studioFilter label svg {
+  position: absolute;
+  top: 14px;
+  left: 15px;
+  color: var(--muted);
+}
+.studioFilter input[type="search"] {
+  width: 100%;
+  padding-left: 43px;
+  height: 46px;
+}
+.studioFilter small {
+  margin-left: auto;
+}
+.studio .btn {
+  font-size: 14px;
+  min-height: 43px;
+}
+.studio .btn:not(.primary):hover {
+  background: var(--peach);
+}
+.editorGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px;
+  padding-block: 15px;
+}
+.studio .stack,
+.previewPanel,
+.ticketBody {
+  min-width: 0;
+}
+.editorGrid .stack {
+  margin-top: 0;
+}
+.previewPanel p {
+  max-height: 310px;
+  overflow: auto;
+  color: var(--muted);
+}
+.previewPanel a,
+.ticketBody a,
+.studioFilter > a {
+  color: var(--accent);
+  font-weight: 550;
+}
+.studio textarea {
+  min-height: 105px;
+  resize: vertical;
+}
+.studio .stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+.studio .stack .btn,
+.studioSettings > .btn {
+  justify-self: end;
+}
+.studio .ticketBody {
+  padding-bottom: 14px;
+}
+.ticketBody form {
+  margin-top: 14px;
+}
+.studioSettings {
+  grid-template-columns: minmax(240px, 1fr) minmax(0, 1.55fr);
+}
+.switches,
+.weights {
+  gap: 10px;
+}
+.weights {
+  margin-top: 16px;
+}
+.weights label {
+  justify-content: space-between;
+}
+.weights input {
+  width: 90px;
+}
+.studioSettings > .btn {
+  grid-column: 1/-1;
+}
+.syncRow {
+  justify-content: space-between;
+  margin-top: 28px;
+}
+.syncRow .btn {
+  background: var(--bg);
+}
+@media (max-width: 1150px) {
+  .studioFrame {
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+  .studioNav {
+    padding-inline: 9px;
+  }
+  .studioMetrics > div {
+    padding: 18px 14px;
+    gap: 10px;
+  }
+  .studioMetrics span {
+    width: 36px;
+    height: 36px;
+  }
+  .studioMetrics small {
+    font-size: 12px;
+  }
+  .studioOverview {
+    grid-template-columns: minmax(0, 1fr) 260px;
+  }
+  .studioBox,
+  .studio details.studioBox {
+    padding-inline: 18px;
+  }
+}
+@media (max-width: 960px) {
+  .studioFrame {
+    display: block;
+  }
+  .studioNav {
+    position: static;
+    display: flex;
+    gap: 5px;
+    height: auto;
+    overflow: auto;
+    padding: 4px var(--gutter) 12px;
+  }
+  .studioNav h3 {
+    display: none;
+  }
+  .studioNav a {
+    white-space: nowrap;
+    margin: 0;
+    padding: 10px 13px;
+  }
+  .studioBar {
+    padding-inline: var(--gutter);
+  }
+  .studio .studioMain {
+    padding-top: 24px;
+  }
+}
+@media (max-width: 750px) {
+  .studioOverview,
+  .editorGrid,
+  .studioSettings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studioSide {
+    grid-row: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .studioMetrics {
+    gap: 10px;
+  }
+  .studioMetrics > div {
+    align-items: start;
+    flex-direction: column;
+    height: 100%;
+  }
+  .studioMetrics strong {
+    font-size: 25px;
+  }
+}
+@media (max-width: 560px) {
+  .studio {
+    --gutter: 14px;
+    --bar: 62px;
+  }
+  .studioBrand {
+    font-size: 17px;
+    gap: 6px;
+  }
+  .studioBrand svg {
+    width: 24px;
+  }
+  .studioBar .visit span,
+  .studioMetrics span,
+  .activity .wsLine > svg:last-child {
+    display: none;
+  }
+  .studioBar .row {
+    gap: 3px;
+  }
+  .studioSide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studioMetrics > div {
+    padding: 12px;
+  }
+  .studioMetrics small {
+    line-height: 1.3;
+    min-height: 32px;
+  }
+  .studioFilter label {
+    flex-basis: 100%;
+  }
+  .studioFilter .selectField {
+    flex: 1;
+  }
+  .studioFilter small {
+    width: 100%;
+  }
+  .studio .btn {
+    padding-inline: 12px;
+  }
+  .studio .wsLine,
+  .studio summary {
+    gap: 9px;
+  }
+  .studioTitle {
+    margin-bottom: 18px;
+  }
+  .studioBox {
+    padding: 18px 15px;
+  }
+  .studioNav a {
+    font-size: 13px;
+  }
+  .studio .importBox .btn {
+    width: 100%;
+  }
+}
+.studioCover,
+.studioAvatar {
+  object-fit: cover;
+  flex: none;
+  border-radius: var(--radius-md);
+}
+.studioAvatar {
+  border-radius: 50%;
+}
+@media (max-width: 560px) {
+  .studioCover {
+    width: 54px;
+    height: 32px;
+  }
+  .studio summary > small {
+    display: none;
+  }
+}

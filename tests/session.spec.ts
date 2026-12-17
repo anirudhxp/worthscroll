@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 const origin = "http://localhost:3129";
 test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a local provider fixture", async ({
   request,
+  page,
 }) => {
   let labels: string[] = [],
     verified = true;
@@ -37,6 +38,21 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
       writes.push(JSON.parse(raw).data);
       return send({});
     }
+    if (path === "/v1/users") return send({ users: [], total: 1 });
+    if (path.endsWith("/categories/rows"))
+      return send({
+        rows: ["Science", "Design", "Technology", "Culture"].map(
+          (name, position) => ({
+            name,
+            slug: name.toLowerCase(),
+            position,
+            icon: "Atom",
+            active: true,
+            $updatedAt: "2026-12-17T15:00:00Z",
+          }),
+        ),
+        total: 4,
+      });
     if (path.endsWith("/rows")) return send({ rows: [], total: 0 });
     res.statusCode = 404;
     send({ message: "Missing", code: 404, type: "row_not_found" });
@@ -78,6 +94,21 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
       latest: true,
       follow: 5,
     });
+    await page.context().addCookies((await request.storageState()).cookies);
+    await page.goto(origin + "/admin");
+    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.locator(".searchBox")).toHaveCount(0);
+    await page.screenshot({ path: "test-results/studio.jpg" });
+    await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("status")).toHaveText("Settings saved.");
+    await page.getByLabel("Dismiss notification").click();
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(origin + "/admin?tab=categories&edit=science");
+    await expect(page.locator("#record input[name=name]")).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(375);
   } finally {
     server.closeAllConnections();
     server.close();

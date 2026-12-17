@@ -7,8 +7,9 @@
   --accent: #df4525;
   --peach: #fff0ea;
   --rail: 228px;
-  --pad: clamp(24px, 3vw, 56px);
-  --head: 78px;
+  --pad: 24px;
+  --head: 68px;
+  --content-top: calc(var(--head) + 6px);
   color-scheme: light;
 }
 [data-theme="dark"] {
@@ -19,17 +20,6 @@
   --accent: #ff805f;
   --peach: #382520;
   color-scheme: dark;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #141517;
-    --ink: #f7f7f8;
-    --muted: #adaeb6;
-    --soft: #222327;
-    --accent: #ff805f;
-    --peach: #382520;
-    color-scheme: dark;
-  }
 }
 body {
   background: var(--bg);
@@ -78,7 +68,6 @@ nav a,
 .sectionTitle a,
 footer,
 .reason,
-.popup button,
 .feature strong {
   display: flex;
   align-items: center;
@@ -89,27 +78,31 @@ header {
   left: 0;
   width: 100%;
   height: var(--head);
-  padding: 0 var(--pad) 0 21px;
+  padding: 0 var(--pad) 0 calc(var(--pad) - 7px);
   justify-content: space-between;
   z-index: 8;
 }
 .brand {
-  font-size: 22px;
-  font-weight: 760;
-  letter-spacing: -1.15px;
-  gap: 9px;
+  font-size: 18px;
+  font-weight: 720;
+  letter-spacing: -0.8px;
+  gap: 7px;
+}
+.brand svg {
+  width: 28px;
+  height: 28px;
 }
 .brand:hover {
   color: inherit;
 }
 .brandBox {
-  gap: 14px;
+  gap: 9px;
 }
 .btn,
 .icon,
 .pager button {
   justify-content: center;
-  border-radius: 100px;
+  border-radius: var(--radius-md);
   white-space: nowrap;
   font-weight: 550;
   display: inline-flex;
@@ -122,7 +115,6 @@ header {
   flex-shrink: 0;
 }
 .icon:hover,
-.popup button:hover,
 nav a:hover {
   background: var(--soft);
 }
@@ -150,7 +142,7 @@ nav a:hover {
 .searchBox {
   width: min(39vw, 530px);
   background: var(--soft);
-  border-radius: 28px;
+  border-radius: var(--radius-md);
   padding: 0 17px;
   color: var(--muted);
   height: 44px;
@@ -168,52 +160,36 @@ nav a:hover {
   outline: 2px solid var(--accent);
 }
 kbd {
-  border-radius: 5px;
+  border-radius: var(--radius-md);
   width: 21px;
   text-align: center;
   font-size: 12px;
 }
-.popup {
-  position: absolute;
-  top: 45px;
-  right: 0;
-  background: var(--bg);
-  padding: 8px;
-  border-radius: 16px;
-  box-shadow: 0 6px 30px #0002;
-}
-.popup button {
-  padding: 10px 18px;
-  border-radius: 8px;
-  width: 100%;
-}
-.moon {
+.themeToggle .moon,
+[data-theme="light"] .themeToggle .sun {
   display: none;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .sun {
-    display: none;
-  }
-  :root:not([data-theme="light"]) .moon {
-    display: block;
-  }
-}
-[data-theme="dark"] .moon {
+[data-theme="light"] .themeToggle .moon {
   display: block;
 }
-[data-theme="dark"] .sun {
-  display: none;
-}
 aside {
-  top: var(--head);
-  bottom: 0;
-  left: 0;
-  width: var(--rail);
-  overflow: auto;
-  padding: 25px 16px;
+  display: flex;
+  flex-direction: column;
+  top: var(--content-top);
+  bottom: var(--pad);
+  left: var(--pad);
+  width: min(var(--rail), calc(100vw - 2 * var(--pad)));
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: transparent;
+}
+aside nav {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 nav a {
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   gap: 15px;
   font-weight: 500;
   font-size: 14px;
@@ -237,7 +213,9 @@ nav h3 {
 nav a[href="/submit"] {
   margin-top: 28px;
 }
-header, aside, nav, footer {
+header,
+nav,
+footer {
   border: 0;
 }
 :root {
@@ -253,10 +231,8 @@ header, aside, nav, footer {
   width: 7px;
   height: 7px;
 }
-aside::-webkit-scrollbar {
-  width: 5px;
-}
-::-webkit-scrollbar-track, ::-webkit-scrollbar-corner {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 ::-webkit-scrollbar-button {
@@ -264,17 +240,20 @@ aside::-webkit-scrollbar {
 }
 ::-webkit-scrollbar-thumb {
   background: var(--thumb);
-  border-radius: 99px;
-}
-aside:not(:hover):not(:focus-within)::-webkit-scrollbar-thumb {
-  background: transparent;
+  border-radius: var(--radius-md);
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--muted);
 }
+aside:not(:hover) nav {
+  scrollbar-color: transparent transparent;
+}
+aside:not(:hover) nav::-webkit-scrollbar-thumb {
+  background: transparent;
+}
 main {
-  margin-left: var(--rail);
-  padding: calc(var(--head) + 30px) var(--pad) 28px;
+  margin-left: calc(var(--rail) + var(--pad));
+  padding: var(--content-top) var(--pad) 28px;
   max-width: 1740px;
 }
 .veil {
@@ -285,14 +264,15 @@ main {
     display: none;
   }
   .closed main {
-    margin: auto;
+    margin: 0;
+    max-width: none;
   }
 }
 .hero,
 .slide {
   position: relative;
   min-height: clamp(315px, 25vw, 430px);
-  border-radius: 20px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   background: #253339;
   color: white;
@@ -420,7 +400,7 @@ small b {
   content: "";
   width: 6px;
   height: 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: #fff8;
 }
 .chosen:before {
@@ -458,7 +438,7 @@ small b {
 iframe {
   display: block;
   aspect-ratio: 16/9;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   position: relative;
   background: var(--soft);
@@ -482,7 +462,7 @@ iframe {
   padding: 2px 6px;
   font-size: 12px;
   font-weight: 550;
-  border-radius: 5px;
+  border-radius: var(--radius-md);
 }
 .cardInfo {
   display: flex;
@@ -533,7 +513,7 @@ footer {
 .empty {
   background: var(--soft);
   padding: 18px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   font-weight: 550;
 }
 .empty a,
@@ -583,11 +563,33 @@ p {
 }
 .prose {
   max-width: 710px;
-  margin: 30px auto;
+  margin: 8px auto 30px;
   font-size: 16px;
 }
 .account {
   max-width: 490px;
+}
+.authActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 5px;
+}
+.authActions a {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 550;
+}
+.authPrompt {
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+.authPrompt a {
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
 }
 .stack {
   display: grid;
@@ -597,16 +599,13 @@ p {
 input:not([type="checkbox"]),
 select,
 textarea {
-  padding: 11px 14px;
+  padding: 11px 18px;
   background: var(--soft);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   max-width: 100%;
   min-width: 0;
 }
-input[type="checkbox"] {
-  accent-color: var(--accent);
-  margin-right: 6px;
-}
+
 .searchBox input[type="search"] {
   padding: 0;
   background: transparent;
@@ -635,18 +634,22 @@ main summary:before {
 main details[open] > summary:before {
   content: "−  ";
 }
-.notice {
-  position: fixed;
-  bottom: 25px;
-  left: 50%;
-  transform: translateX(-50%);
-  color: var(--bg);
-  background: var(--ink);
-  padding: 15px 24px;
-  z-index: 20;
-  border-radius: 15px;
-  max-width: 90vw;
+.toast {
+ position:fixed; right:24px; bottom:max(24px,env(safe-area-inset-bottom)); z-index:100;
+ display:flex;align-items:center;gap:12px;padding:12px 10px 12px 16px;
+ max-width:min(420px,calc(100vw - 32px));border-radius:var(--radius-md);
+ color:var(--ink);background:var(--soft);box-shadow:0 8px 38px #0002,0 2px 6px #0001;
+ font-weight:550;line-height:1.5;overflow-wrap:anywhere
 }
+.toast>svg{flex:none;color:light-dark(#157454,#67d6a7)}
+.toastError>svg{color:var(--accent)}
+.toast button{margin-left:auto;color:var(--muted)}
+.toast button:hover{background:var(--bg);color:var(--ink)}
+@media(prefers-reduced-motion:no-preference){
+.toast{animation:toastIn .18s ease-out}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px)}}
+}
+@media(max-width:540px){.toast{left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom))}}
 [aria-busy="true"] {
   opacity: 0.6;
   pointer-events: none;
@@ -674,7 +677,13 @@ main details[open] > summary:before {
     display: none;
   }
   .open aside {
-    display: block;
+    display: flex;
+    background: var(--bg);
+    padding: 12px;
+    border-radius: var(--radius-md);
+  }
+  body.open {
+    overflow: hidden;
   }
   .open .veil {
     display: block;
@@ -701,11 +710,12 @@ main details[open] > summary:before {
     gap: 6px;
   }
   .brand {
-    font-size: 19px;
+    font-size: 17px;
     gap: 6px;
   }
   .brand svg {
-    width: 29px;
+    width: 26px;
+    height: 26px;
   }
   .searchBox {
     width: 100%;
@@ -721,9 +731,6 @@ main details[open] > summary:before {
   kbd {
     display: none;
   }
-  main {
-    padding-top: calc(var(--head) + 16px);
-  }
   .feature {
     padding: 26px 22px 70px;
     max-width: 100%;
@@ -734,7 +741,6 @@ main details[open] > summary:before {
   .slide,
   .hero {
     min-height: 285px;
-    border-radius: 15px;
   }
   .slide:before {
     background: #09141f70;
@@ -795,5 +801,383 @@ main details[open] > summary:before {
 @media (prefers-reduced-motion: reduce) {
   .thumb:hover img {
     transform: none;
+  }
+}
+/* Shared select trigger and customizable browser picker */
+.selectField {
+  position: relative;
+  display: inline-grid;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--muted);
+}
+.selectField > svg {
+  position: absolute;
+  left: 14px;
+  pointer-events: none;
+  z-index: 1;
+}
+.selectField > svg:last-child {
+  left: auto;
+  right: 14px;
+}
+.selectField select {
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 42px 11px 45px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--soft);
+}
+.selectField:has(:open) > svg:last-child {
+  transform: rotate(180deg);
+}
+.selectField:has(:open) > svg {
+  color: var(--accent);
+}
+.selectField select:open {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@supports (appearance: base-select) {
+  .selectField select,
+  .selectField select::picker(select) {
+    appearance: base-select;
+  }
+  .selectField select::picker-icon,
+  .selectField option::checkmark {
+    display: none;
+  }
+  .selectField select::picker(select) {
+    background: var(--soft);
+    scrollbar-width: thin;
+    scrollbar-color: var(--thumb) transparent;
+    color: var(--ink);
+    border: 0;
+    box-shadow:
+      0 6px 26px #0002,
+      0 1px 6px #0001;
+    border-radius: var(--radius-md);
+    padding: 7px;
+    margin-block: 6px;
+    max-height: min(320px, 45dvh);
+    overflow: auto;
+    overscroll-behavior: contain;
+    min-width: anchor-size(width);
+    max-width: calc(100vw - 32px);
+  }
+  .selectField option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 500;
+    padding: 11px 12px;
+    min-height: 43px;
+    border-radius: var(--radius-md);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .selectField option::before {
+    content: "";
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px
+      color-mix(in srgb, var(--muted) 45%, transparent);
+  }
+  .selectField option:checked {
+    background: color-mix(in srgb, var(--ink) 9%, var(--soft));
+  }
+  .selectField option:checked::before {
+    background: var(--accent);
+    box-shadow:
+      inset 0 0 0 2px var(--accent),
+      inset 0 0 0 5px var(--soft);
+  }
+  .selectField option:hover,
+  .selectField option:focus-visible {
+    background: var(--peach);
+    color: var(--accent);
+    outline: none;
+  }
+}
+.filters .selectField {
+  max-width: min(100%, 260px);
+}
+/* Native checkboxes remain in the form and keyboard focus order. */
+main label:has(> input[type="checkbox"]) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  border-radius: var(--radius-md);
+  padding: 12px 15px;
+  cursor: pointer;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  user-select: none;
+}
+main label:has(> input[type="checkbox"]) input[type="checkbox"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+main label:has(> input[type="checkbox"])::after {
+  content: "";
+  width: 12px;
+  height: 7px;
+  flex: none;
+  margin-left: auto;
+  transform: translateY(-2px) rotate(-45deg);
+  clip-path: polygon(0 0, 18% 0, 18% 72%, 100% 72%, 100% 100%, 0 100%);
+}
+main label:has(> input[type="checkbox"]):hover {
+  color: var(--accent);
+}
+main label:has(> input[type="checkbox"]:checked) {
+  background: var(--peach);
+  color: var(--accent);
+}
+main label:has(> input[type="checkbox"]:checked)::after {
+  background: currentColor;
+}
+main label:has(> input[type="checkbox"]:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.settingsPage {
+  max-width: 850px;
+  margin: 8px auto 80px;
+  font-size: 15px;
+}
+.settingsHeading,
+.identity,
+.identity strong,
+.settingsTabs,
+.settingsTabs button,
+.libraryLinks a,
+.dataAction {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.settingsHeading,
+.dataAction {
+  justify-content: space-between;
+}
+.settingsHeading h1 {
+  margin: 0;
+}
+.settingsHeading .btn,
+.identity .btn,
+.dataAction .btn {
+  font-size: 14px;
+}
+.identity {
+  margin: 28px 0;
+  flex-wrap: wrap;
+}
+.identity > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  flex: 1 1 190px;
+}
+.identity strong {
+  font-size: 20px;
+  letter-spacing: -0.03em;
+  gap: 7px;
+}
+.identity strong svg {
+  color: var(--accent);
+}
+.identity small {
+  font-size: 14px;
+  margin: 1px 0;
+}
+.initials {
+  background: var(--peach);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  font-size: 21px;
+  font-weight: 700;
+  border-radius: 50%;
+}
+.settingsTabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 5px;
+  background: var(--soft);
+  border-radius: var(--radius-md);
+}
+.settingsTabs button {
+  justify-content: center;
+  padding: 12px 4px;
+  font-size: 14px;
+  font-weight: 580;
+  color: var(--muted);
+  gap: 8px;
+  border-radius: var(--radius-md);
+}
+.settingsTabs button:hover {
+  color: var(--ink);
+}
+.settingsTabs button[aria-selected="true"] {
+  background: var(--bg);
+  color: var(--accent);
+  box-shadow: 0 1px 5px #0000000d;
+}
+.settingsPage h2 {
+  margin: 36px 0 24px;
+  font-size: 23px;
+}
+.settingsPage p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.settingsPage h2 + p {
+  margin: -14px 0 22px;
+}
+.settingsFields,
+.libraryLinks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 18px;
+}
+.settingsFields label {
+  display: grid;
+  gap: 9px;
+  font-weight: 550;
+  font-size: 14px;
+  min-width: 0;
+}
+.settingsFields label:first-child {
+  grid-column: 1/-1;
+}
+.settingsFields input {
+  height: 46px;
+  font-weight: 450;
+}
+.settingsForm fieldset {
+  margin-top: 26px;
+  min-width: 0;
+}
+.settingsForm legend {
+  font-weight: 650;
+  margin-bottom: 12px;
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.choices svg,
+.libraryLinks svg {
+  flex: none;
+}
+.choices label {
+  min-height: 54px;
+}
+.settingsForm .savePreferences {
+  margin-top: 30px;
+  padding: 13px 22px;
+  font-size: 14px;
+}
+.settingsPage details {
+  padding: 0;
+  margin: 26px 0 0;
+  font-size: 14px;
+}
+.settingsPage details summary {
+  color: var(--muted);
+}
+.libraryLinks {
+  gap: 12px;
+}
+.libraryLinks a {
+  padding: 20px;
+  background: var(--soft);
+  border-radius: var(--radius-md);
+  font-weight: 550;
+}
+.libraryLinks span {
+  margin-left: auto;
+  color: var(--muted);
+}
+.dataAction {
+  margin-top: 26px;
+  gap: 28px;
+}
+.settingsPage .danger summary,
+.danger button {
+  color: var(--accent);
+}
+@media (max-width: 1200px) {
+  .choices {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .settingsHeading h1 {
+    font-size: 26px;
+  }
+  .settingsTabs button {
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
+    padding: 9px 1px;
+  }
+  .settingsFields,
+  .libraryLinks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dataAction {
+    align-items: start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .choices label:has(> input[type="checkbox"]) {
+    padding: 10px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .filters .selectField {
+    width: 100%;
+    max-width: none;
+  }
+}
+@media (forced-colors: active) {
+  main label:has(> input[type="checkbox"]) input[type="checkbox"] {
+    position: static;
+    opacity: 1;
+    width: 18px;
+    height: 18px;
+  }
+  .settingsTabs button[aria-selected="true"] {
+    text-decoration: underline;
   }
 }

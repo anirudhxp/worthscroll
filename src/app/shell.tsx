@@ -24,7 +24,7 @@ import {
   InfoIcon,
   UserPlusIcon,
 } from "@phosphor-icons/react/ssr";
-import { Menu, Theme } from "./controls";
+import { Menu, SidebarBackdrop, Theme } from "./controls";
 import type { Category } from "@/lib/model";
 import type { viewer } from "@/lib/db";
 export const icons = {
@@ -110,6 +110,7 @@ export function Shell({
           </Link>
         </div>
       </header>
+      <SidebarBackdrop />
       <aside>
         <nav>
           {item("/", "Home", HouseIcon)}

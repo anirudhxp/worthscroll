@@ -197,7 +197,7 @@ export async function POST(req: Request) {
     }
     if (op === "theme") {
       const theme = field("theme");
-      check(["system", "light", "dark"].includes(theme));
+      check(["light", "dark"].includes(theme));
       if (await get("user_profiles", user))
         await patch("user_profiles", user, { theme });
       else await put("user_profiles", user, { user, ...defaults, theme }, true);
@@ -257,7 +257,7 @@ export async function POST(req: Request) {
           display = field("display");
         check(
           name &&
-            ["system", "light", "dark"].includes(theme) &&
+            ["light", "dark"].includes(theme) &&
             ["grid", "compact"].includes(display) &&
             interests.length <= 300 &&
             tags.length <= 300 &&

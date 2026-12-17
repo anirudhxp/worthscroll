@@ -43,7 +43,7 @@ export const defaults = {
   tags: [] as string[],
   dismissed: [] as string[],
   personal: true,
-  theme: "system",
+  theme: "dark",
   display: "grid",
 };
 export type Profile = typeof defaults;

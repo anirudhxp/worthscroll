@@ -105,10 +105,10 @@ export const patch = (tableId: string, rowId: string, data: object) =>
 export const remove = (tableId: string, rowId: string) =>
   db().deleteRow({ databaseId, tableId, rowId });
 export const mine = (user: string) => [Query.equal("user", user)];
-export const profile = async (user: string): Promise<Profile> => ({
-  ...defaults,
-  ...(await get<Profile>("user_profiles", user)),
-});
+export const profile = async (user: string): Promise<Profile> => {
+  const saved = await get<Profile>("user_profiles", user);
+  return { ...defaults, ...saved, theme: saved?.theme === "light" ? "light" : "dark" };
+};
 export async function config() {
   return {
     ...settings,

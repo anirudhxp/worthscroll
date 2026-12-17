@@ -63,12 +63,17 @@ for (const width of [1440, 820, 375])
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);
-    await page.getByLabel("Theme").click();
-    await page.getByRole("button", { name: "Dark" }).click();
-    await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    if (width < 950) {
+    const toggle = page.getByRole("button", { name: "Toggle light and dark mode" });
+    await toggle.click();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await toggle.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    if (width <= 950) {
       await page.getByLabel("Toggle sidebar").click();
       await expect(page.locator("aside")).toBeVisible();
+      await page.getByRole("link", { name: "Explore", exact: true }).first().click();
+      await expect(page).toHaveURL(/\/explore$/);
     }
   });

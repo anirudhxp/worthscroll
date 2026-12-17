@@ -1,4 +1,16 @@
 "use client";
+import { notify } from "./toast";
+const confirmations: Record<string, string> = {
+  import: "Draft imported for review.",
+  moderate: "Moderation changes saved.",
+  taxonomy: "Catalog updated.",
+  settings: "Settings saved.",
+  resolve: "Review decision saved.",
+  refresh: "Metadata refresh complete.",
+  clear: "Watch history cleared.",
+  resetProfile: "Personalization reset.",
+  dismissed: "Recommendation dismissed.",
+};
 import {
   useState,
   useEffect,
@@ -11,7 +23,6 @@ import {
   ListIcon,
   SunIcon,
   MoonIcon,
-  DesktopIcon,
   CaretRightIcon,
   CaretLeftIcon,
 } from "@phosphor-icons/react";
@@ -29,8 +40,7 @@ export function Form({
   confirm?: string;
 }) {
   const router = useRouter(),
-    [busy, set] = useState(false),
-    [message, say] = useState("");
+    [busy, set] = useState(false);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy || (confirm && !window.confirm(confirm))) return;
@@ -39,12 +49,12 @@ export function Form({
     d.set("op", op);
     if (id) d.set("id", id);
     set(true);
-    say("");
+
     try {
       const response = await fetch("/api", { method: "POST", body: d });
       const r = await response.json();
-      if (r.error) {
-        say(r.error);
+      if (!response.ok || r.error) {
+        notify(r.error || "Could not save changes.", true);
         return;
       }
       if (op === "preferences") {
@@ -54,11 +64,11 @@ export function Form({
       if (["submit", "report", "import"].includes(op)) f.reset();
       if (r.to) window.location.replace(r.to);
       else {
-        say(r.message || "");
+        notify(confirmations[op] || r.message || "");
         router.refresh();
       }
     } catch {
-      say("Unable to complete this request. Try again.");
+      notify("Unable to complete this request. Try again.", true);
     } finally {
       set(false);
     }
@@ -72,16 +82,6 @@ export function Form({
       className={className}
     >
       {children}
-      {message && (
-        <button
-          type="button"
-          className="notice"
-          role="status"
-          onClick={() => say("")}
-        >
-          {message} ×
-        </button>
-      )}
     </form>
   );
 }
@@ -117,60 +117,63 @@ export function Menu() {
       >
         <ListIcon size={23} />
       </button>
-      <button
-        aria-label="Close sidebar"
-        className="veil"
-        onClick={() => document.body.classList.remove("open")}
-      />
     </>
   );
 }
-export function Theme({ theme }: { theme?: string }) {
-  const ref = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    if (theme) {
-      document.documentElement.dataset.theme = theme;
-      localStorage.theme = theme;
-    }
-  }, [theme]);
+export function SidebarBackdrop() {
   return (
-    <details
-      ref={ref}
-      className="relative"
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget))
-          e.currentTarget.open = false;
-      }}
+    <button
+      aria-label="Close sidebar"
+      className="veil"
+      onClick={() => document.body.classList.remove("open")}
+    />
+  );
+}
+export function Theme({ theme }: { theme?: string }) {
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
+  function apply(value: string) {
+    document.documentElement.dataset.theme = value;
+    try {
+      localStorage.theme = value;
+    } catch {
+      /* Storage may be disabled. */
+    }
+  }
+  useEffect(() => {
+    if (theme) apply(theme);
+  }, [theme]);
+
+  async function toggle() {
+    const next =
+      document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    apply(next);
+    if (!theme) return;
+    setSaving(true);
+    const data = new FormData();
+    data.set("op", "theme");
+    data.set("theme", next);
+    try {
+      const response = await fetch("/api", { method: "POST", body: data });
+      if (response.ok) router.refresh();
+      else apply(theme);
+    } catch {
+      apply(theme);
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <button
+      type="button"
+      className="icon themeToggle"
+      aria-label="Toggle light and dark mode"
+      disabled={saving}
+      onClick={toggle}
     >
-      <summary className="icon" aria-label="Theme">
-        <SunIcon size={23} className="sun" />
-        <MoonIcon size={23} className="moon" />
-      </summary>
-      <div className="popup">
-        {["System", "Light", "Dark"].map((x, i) => {
-          const Icon = [DesktopIcon, SunIcon, MoonIcon][i];
-          return (
-            <button
-              key={x}
-              onClick={() => {
-                localStorage.theme = x.toLowerCase();
-                document.documentElement.dataset.theme = localStorage.theme;
-                ref.current!.open = false;
-                if (theme) {
-                  const d = new FormData();
-                  d.set("op", "theme");
-                  d.set("theme", localStorage.theme);
-                  void fetch("/api", { method: "POST", body: d });
-                }
-              }}
-            >
-              <Icon size={19} />
-              {x}
-            </button>
-          );
-        })}
-      </div>
-    </details>
+      <SunIcon size={21} className="sun" aria-hidden />
+      <MoonIcon size={21} className="moon" aria-hidden />
+    </button>
   );
 }
 export function Slides({ children }: { children: ReactNode[] }) {
