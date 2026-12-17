@@ -190,7 +190,6 @@ export const sample: Catalog = {
           avatar: "",
           banner: "",
           description: "",
-          editorial: "",
           status: "approved",
           featured: false,
           added,
@@ -222,7 +221,6 @@ export const sample: Catalog = {
       embeddable: true,
       added: new Date(Date.UTC(2026, 0, 15 - i)).toISOString(),
       featured: [0, 1, 3].includes(i),
-      editorial: "",
     }),
   ),
 };

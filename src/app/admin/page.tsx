@@ -53,7 +53,7 @@ const settingsLabels: Record<string, string> = {
   interest: "Category interests",
   tag: "Shared tags",
   recent: "Recent viewing",
-  featured: "Editorial picks",
+  featured: "Featured videos",
   discovery: "New categories",
 };
 export default async function Admin({
@@ -400,12 +400,6 @@ export default async function Admin({
           </div>
           <Form op="moderate" id={item.id} className="stack">
             {table}
-            <textarea
-              aria-label="Editorial introduction"
-              placeholder="Editorial introduction"
-              name="editorial"
-              defaultValue={item.editorial}
-            />
             {video && (
               <>
                 {category(item.category)}

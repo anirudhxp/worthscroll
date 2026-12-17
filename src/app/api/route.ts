@@ -2,7 +2,7 @@ import { clearLibraryCards } from "@/lib/listings";
 import { rotatePublicCache } from "@/lib/public-cache";
 import { Account, AppwriteException, ID, Query } from "node-appwrite";
 import { cookies } from "next/headers";
-import { feedWindow, publicVideo } from "@/lib/feed";
+import { clearHome, feedWindow, publicVideo } from "@/lib/feed";
 import { revalidatePath, revalidateTag } from "next/cache";
 import {
   account,
@@ -26,6 +26,7 @@ import {
   forgetHistory,
   preferenceTags,
   navigation,
+  clearNavigation,
   users,
   config,
   type Tag,
@@ -55,6 +56,8 @@ const conflict = () =>
   );
 const invalidate = async () => {
   clearLibraryCards();
+  clearHome();
+  clearNavigation();
   await rotatePublicCache();
   revalidateTag("catalog", { expire: 0 });
   revalidatePath("/landing/home");
@@ -344,7 +347,6 @@ export async function POST(req: Request) {
     }
     if (!u.isAdmin) return new Response(null, { status: 403 });
     const table = field("table"),
-      editorial = field("editorial", 4000),
       featured = form.has("featured");
     switch (op) {
       case "import":
@@ -372,18 +374,15 @@ export async function POST(req: Request) {
             await remove(table, rowId);
             continue;
           }
-          const old = await get<Video & { reviewed: boolean }>(table, rowId);
-          check(old);
           const bulk = form.has("bulk");
-          const edit = bulk ? {} : { editorial, featured };
           if (table === "channels") {
-            check(
-              !bulk && (status !== "approved" || editorial),
-              "Write a creator introduction first.",
-            );
-            await patch(table, rowId, { ...edit, status });
+            check(!bulk, "Review one creator at a time.");
+            await patch(table, rowId, { featured, status });
             continue;
           }
+          const old = await get<Video & { reviewed: boolean }>(table, rowId);
+          check(old);
+          const edit = bulk ? {} : { featured };
           const tags = bulk ? old.tags : all("tags"),
             cat = bulk ? old.category : category,
             reviewed = bulk ? old.reviewed : form.has("reviewed");
@@ -393,11 +392,8 @@ export async function POST(req: Request) {
           );
           if (status === "approved") {
             check(
-              reviewed &&
-                old.available &&
-                old.embeddable &&
-                (bulk ? old.editorial : editorial),
-              "Review availability, write an introduction and confirm the video is human-made and not a Short.",
+              reviewed && old.available && old.embeddable,
+              "Confirm availability and review that the video is human-made and not a Short.",
             );
             check(
               (await get<Channel>("channels", key(old.channel)))?.status ===

@@ -302,10 +302,20 @@ const readNavigation = unstable_cache(
   ["navigation", databaseId, env.APPWRITE_PROJECT || "preview"],
   { revalidate: 1800, tags: ["catalog"] },
 );
+// Route handlers and server components may run in different Next cache contexts.
+const navProcess = globalThis as typeof globalThis & {
+  wsNavigation?: ReturnType<
+    typeof readCache<Awaited<ReturnType<typeof readNavigation>>>
+  >;
+};
+const navCache = (navProcess.wsNavigation ??= readCache(async () =>
+  readNavigation(),
+));
+export const clearNavigation = navCache.clear;
 export const navigation = cache(() =>
   preview
     ? { categories: sample.categories, config: sample.config }
-    : readNavigation(),
+    : navCache.read(databaseId),
 );
 const tagOptions = unstable_cache(
   async () => {

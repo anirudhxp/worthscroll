@@ -16,7 +16,6 @@ const db = new TablesDB(
 const base = {
   id: 96,
   description: "Text",
-  editorial: "Text",
   status: 24,
   featured: "Boolean",
   added: "Datetime",

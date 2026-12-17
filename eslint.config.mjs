@@ -9,6 +9,7 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    "src/generated/**", "public/reader.js",
     "next-env.d.ts",
   ]),
 ]);

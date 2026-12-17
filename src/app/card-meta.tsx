@@ -1,12 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import type { Channel } from "@/lib/model";
-export const date = (s: string) =>
-  new Date(s).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
+export {date} from "../lib/model";
 export function avatar(c: Pick<Channel, "id" | "name" | "avatar">) {
   return c.avatar ? (
     <img loading="lazy" className="avatar" alt="" src={c.avatar} />

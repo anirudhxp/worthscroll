@@ -307,7 +307,7 @@ export async function Other({
                   viewing, along with editor picks and unfamiliar topics.
                   Personalized suggestions skip dismissed videos and the 50 most
                   recent videos in your history. Turn personalization off to see
-                  editorial and related suggestions only.
+                  featured and related suggestions only.
                 </p>
               </details>
             </div>

@@ -145,7 +145,6 @@ function channelData(i: Item) {
 const draft = () => ({
   status: "pending",
   featured: false,
-  editorial: "",
   added: now(),
 });
 async function importCreator(id: string, required: boolean) {

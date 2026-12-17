@@ -11,7 +11,6 @@ export type Channel = {
   name: string;
   avatar: string;
   description: string;
-  editorial: string;
   url: string;
   status: string;
   featured: boolean;
@@ -22,7 +21,6 @@ export type Video = {
   id: string;
   title: string;
   description?: string;
-  editorial: string;
   thumbnail: string;
   category: string;
   tags: string[];
@@ -135,3 +133,10 @@ export function duration(n: number) {
     .map((x, i) => String(x).padStart(i ? 2 : 1, "0"))
     .join(":");
 }
+export const date = (s: string) =>
+  new Date(s).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });

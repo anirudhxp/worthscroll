@@ -1,5 +1,4 @@
-import { preview } from "@/lib/db";
-import Link from "@/app/link";
+import type { BrowseUI } from "./browse-view";
 import {
   HouseIcon,
   CompassIcon,
@@ -24,7 +23,7 @@ import {
   InfoIcon,
   UserPlusIcon,
 } from "@phosphor-icons/react/ssr";
-import { Menu, SidebarBackdrop, Theme } from "./controls";
+
 import type { Category } from "@/lib/model";
 import type { viewer } from "@/lib/db";
 export const icons = {
@@ -39,6 +38,8 @@ export const icons = {
   Hash: HashIcon,
 };
 export function Shell({
+  ui,
+  preview,
   path,
   categories,
   u,
@@ -46,6 +47,8 @@ export function Shell({
   q,
   children,
 }: {
+  ui: BrowseUI;
+  preview: boolean;
   path: string;
   categories: Category[];
   u: Awaited<ReturnType<typeof viewer>>;
@@ -53,6 +56,7 @@ export function Shell({
   q: string;
   children: React.ReactNode;
 }) {
+  const { Link, Menu, SidebarBackdrop, Theme } = ui;
   function item(href: string, label: string, Icon: typeof HouseIcon) {
     const active = path === href;
     return (

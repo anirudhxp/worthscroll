@@ -98,7 +98,6 @@ async function loadSearch(
       .map((c) => c.id);
     return any([
       Query.contains("title", term),
-      Query.contains("editorial", term),
       Query.contains("category", term),
       Query.contains("tags", [term]),
       ...(ids.length ? [Query.equal("channel", ids)] : []),
@@ -110,7 +109,6 @@ async function loadSearch(
         v.title,
         channels.find((c) => c.id === v.channel)?.name || "",
         v.tags?.join(" ") || "",
-        v.editorial || "",
         v.category,
       ].findIndex((f) => f.toLowerCase().includes(t)),
     );
@@ -138,10 +136,7 @@ async function loadSearch(
         Query.orderDesc(sort === "new" ? "published" : "added"),
         Query.orderDesc("$id"),
         Query.offset(start),
-        Query.select([
-          ...fields,
-          ...(terms.length && !sort ? ["tags", "editorial"] : []),
-        ]),
+        Query.select([...fields, ...(terms.length && !sort ? ["tags"] : [])]),
       ]);
   const pageRows = pool.slice(0, pageSize);
   const channels = await creatorsById([
@@ -153,12 +148,14 @@ async function loadSearch(
   );
   if (terms.length && !sort) {
     const score = (v: Video) =>
-      scores(v, channels).reduce((sum, i) => sum + (i < 0 ? 0 : 5 - i), 0);
+      scores(v, channels).reduce((sum, i) => sum + (i < 0 ? 0 : 4 - i), 0);
     videos.sort((a, b) => score(b) - score(a));
   }
   return { videos, channels, more: pool.length > pageSize };
 }
-const cachedSearch = preview ? loadSearch : publicCache("search", loadSearch);
+const cachedSearch = preview
+  ? loadSearch
+  : publicCache("search-v2", loadSearch);
 export function search(
   query: Record<string, string>,
   page: number,

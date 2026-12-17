@@ -14,6 +14,23 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     { length: 14 },
     (_, i) => "saved" + String(i).padStart(6, "0"),
   );
+  let count = 0,
+    measure = false;
+  const fixtures = Array.from({ length: 26 }, (_, i) => ({
+    id: "fixture" + String(i).padStart(4, "0"),
+    title: "Example " + i,
+    channel: "fixture",
+    category: "science",
+    published: "2026-01-01",
+    thumbnail: "/icon.svg",
+    seconds: 19,
+    featured: i < 3,
+    tags: [],
+    status: "approved",
+    available: true,
+    embeddable: true,
+    reviewed: true,
+  }));
   const requests: {
     table: string;
     limit: number;
@@ -46,10 +63,31 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
         emailVerification: verified,
         labels,
       });
-    if (req.method === "POST" || req.method === "PUT") {
+    if (
+      req.method === "POST" ||
+      req.method === "PUT" ||
+      req.method === "PATCH"
+    ) {
       writes.push(JSON.parse(raw).data);
       return send({});
     }
+    if (
+      measure &&
+      path.includes("/tables/") &&
+      !path.includes("user_profiles") &&
+      !path.includes("watch_history")
+    )
+      count++;
+    if (path.includes("/videos/rows/")) return send(fixtures[14]);
+    if (path.includes("/channels/rows/"))
+      return send({
+        id: "fixture",
+        name: "Fixture",
+        status: "approved",
+        avatar: "",
+      });
+    if (path.endsWith("/categories/rows/science"))
+      return send({ slug: "science", active: true });
     if (path.endsWith("/videos/rows")) videoReads++;
     if (path.endsWith("/user_profiles/rows/alice")) {
       profileReads++;
@@ -68,19 +106,25 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
       const ids: string[] =
         filters.find((f) => f.method === "equal" && f.attribute === "id")
           ?.values || [];
+      if (measure && table === "videos" && !ids.length) {
+        const limit = filters.find((f) => f.method === "limit")?.values[0];
+        // Signed-in pages have an independent personalization query.
+        return send({
+          rows:
+            limit === 96 ? [] : limit === 5 ? fixtures.slice(0, 3) : fixtures,
+        });
+      }
       if (table === "videos" && ids.length) {
         return send({
-          rows: [...ids]
-            .reverse()
-            .map((id) => ({
-              id,
-              title: "Title " + id,
-              channel: "fixture",
-              category: "science",
-              published: "2026-01-01",
-              seconds: 19,
-              thumbnail: "/icon.svg",
-            })),
+          rows: [...ids].reverse().map((id) => ({
+            id,
+            title: "Title " + id,
+            channel: "fixture",
+            category: "science",
+            published: "2026-01-01",
+            seconds: 19,
+            thumbnail: "/icon.svg",
+          })),
         });
       }
       if (table === "channels" && ids.includes("fixture"))
@@ -174,6 +218,7 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
       12,
     ]);
     expect(JSON.stringify(listing.filters)).toContain(term);
+    expect(JSON.stringify(listing.filters)).not.toContain("editorial");
     const revision = html.match(/name="revision" value="([a-f0-9]{64})"/)?.[1];
     expect(revision).toBeTruthy();
     const prefs = {
@@ -200,6 +245,47 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
       follow: 5,
     });
     await page.context().addCookies((await request.storageState()).cookies);
+    measure = true;
+    await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("article")).toHaveCount(12);
+    expect(count).toBeLessThanOrEqual(6);
+    const first = count;
+    await page
+      .getByRole("button", { name: "Load more" })
+      .scrollIntoViewIfNeeded();
+    await expect(page.locator("article")).toHaveCount(24);
+    expect(count).toBe(first);
+    const watch = await request.get(
+      origin + "/reader/watch/" + fixtures[14].id,
+    );
+    expect(await watch.text()).toContain(fixtures[14].title);
+    expect(count - first).toBe(1);
+    measure = false;
+    const approve = (
+      table: string,
+      id: string,
+      fields: Record<string, string> = {},
+    ) => submit("moderate", { table, id, status: "approved", ...fields });
+    const creator = await approve("channels", "fixture");
+    expect(creator.ok(), await creator.text()).toBe(true);
+    expect(writes.at(-1)).toEqual({ status: "approved", featured: false });
+    expect(
+      (await approve("videos", fixtures[14].id, { category: "science" })).ok(),
+    ).toBe(false);
+    const approvals: Record<string, string>[] = [
+      { category: "science", reviewed: "on" },
+      { bulk: "1" },
+    ];
+    for (const fields of approvals) {
+      const result = await approve("videos", fixtures[14].id, fields);
+      expect(result.ok(), await result.text()).toBe(true);
+      expect(writes.at(-1)).toMatchObject({
+        status: "approved",
+        category: "science",
+        reviewed: true,
+      });
+      expect(writes.at(-1)).not.toHaveProperty("editorial");
+    }
     await page.goto(origin + "/admin");
     await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
     await expect(page.locator(".searchBox")).toHaveCount(0);

@@ -29,6 +29,9 @@ test("recommendations explain follows and exclude watched or dismissed videos", 
 test("browse, search, view and restrict access", async ({ page, request }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".hero h1")).toBeVisible();
+  const scripts = page.locator("script[src]");
+  await expect(scripts).toHaveCount(1);
+  await expect(scripts).toHaveAttribute("src", /^\/reader\.js\?v=/);
   const warm = await request.get("/");
   expect(warm.headers()["x-nextjs-cache"]).toBe("HIT");
   expect(warm.headers()["cache-control"]).toContain("s-maxage");
@@ -45,12 +48,16 @@ test("browse, search, view and restrict access", async ({ page, request }) => {
   expect(result.items[0]).not.toHaveProperty("description");
   expect((await request.get("/api/feed?cursor=invalid")).status()).toBe(400);
   await expect(page.locator("article")).toHaveCount(13);
+  const first = await page.locator(".hero h1").innerText();
   await page.getByLabel("Next pick").click();
-  await expect(page.locator(".hero h1")).toContainText("FUTURE");
+  await expect(page.locator(".hero h1")).not.toHaveText(first);
+  await page.getByLabel("Previous pick").click();
+  await expect(page.locator(".hero h1")).toHaveText(first);
   await page.locator("#q").fill("black holes");
   await page.locator("#q").press("Enter");
   await expect(page.locator("article")).toHaveCount(1);
   await page.locator("article .title").click();
+  await expect(page.locator("script[src]")).toHaveCount(1);
   await expect(page.locator("iframe")).toHaveAttribute(
     "src",
     /youtube.com\/embed\/zUyH3XhpLTo/,
@@ -156,4 +163,31 @@ test("loading placeholders match the responsive video grid", async ({
       );
     }
   }
+});
+
+test("guest refresh rotates picks and recommendations without changing the recent feed", async ({
+  page,
+}) => {
+  let loads = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/api/feed")) loads++;
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const hero = page.locator(".hero .primary");
+  const initial = await hero.getAttribute("href");
+  const recent = await page.locator("article .title").allTextContents();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  expect(await hero.getAttribute("href")).not.toBe(initial);
+  expect(await page.locator("article .title").allTextContents()).toEqual(
+    recent,
+  );
+  await hero.click();
+  const titles = page.locator("[data-recommendations] article .title");
+  await expect(titles.first()).toBeVisible();
+  const before = await titles.allTextContents();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const after = await titles.allTextContents();
+  expect(after[0]).not.toBe(before[0]);
+  expect(after.sort()).toEqual(before.sort());
+  expect(loads).toBe(0);
 });

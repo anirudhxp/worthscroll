@@ -42,3 +42,8 @@ next-env.d.ts
 
 !.env.example
 /test-results/
+
+# Generated guest assets and server-only renderer
+/public/reader.js
+/public/reader.css
+/src/generated/reader.cjs
