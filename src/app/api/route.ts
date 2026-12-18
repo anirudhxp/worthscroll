@@ -40,7 +40,16 @@ import {
   type Category,
   type Channel,
 } from "@/lib/model";
-import { parseURL, check, InputError, refresh, importURL } from "@/lib/youtube";
+import {
+  parseURL,
+  check,
+  InputError,
+  refresh,
+  importURL,
+  previewLessons,
+  importLessons,
+  playlistId,
+} from "@/lib/youtube";
 
 const limits = new Map<string, number[]>();
 function limit(k: string, n: number) {
@@ -357,6 +366,38 @@ export async function POST(req: Request) {
     const table = field("table"),
       featured = form.has("featured");
     switch (op) {
+      case "playlistSave": {
+        const ids = [...new Set(field("lessons", 36000).split(","))];
+        check(
+          name &&
+            name.length <= 100 &&
+            ids.length > 0 &&
+            ids.length <= 3000 &&
+            ids.every((x) => /^[\w-]{11}$/.test(x)),
+        );
+        const slug = key(playlistId(field("url", 2048))).slice(0, 32);
+        await put("settings", "pl-" + slug, {
+          value: JSON.stringify({ name, ids }),
+        });
+        revalidateTag("playlists", { expire: 0 });
+        return Response.json({ path: "/playlist/" + slug });
+      }
+      case "playlistRemove":
+        check(/^[a-f0-9]{32}$/.test(id));
+        await remove("settings", "pl-" + id);
+        revalidateTag("playlists", { expire: 0 });
+        return ok("/admin?tab=videos#playlist");
+      case "playlistPreview":
+        return Response.json(
+          await previewLessons(field("url", 2048), field("token", 2048)),
+        );
+      case "playlistImport":
+        check(form.get("reviewed") === "yes", "Confirm your review first.");
+        check(
+          (await get<Category>("categories", category))?.active,
+          "Choose an active category.",
+        );
+        return Response.json(await importLessons(all("lesson"), category));
       case "import":
         await importURL(field("url"));
         break;

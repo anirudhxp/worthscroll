@@ -374,3 +374,27 @@ test("video filters apply and clear without losing the search", async ({
   await page.locator("#q").press("Enter");
   await expect(page).toHaveURL(/q=planet.*category=nature/);
 });
+
+test("information pages share the new tagline and explain selection", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 820 });
+  for (const pageName of [
+    "about",
+    "privacy",
+    "terms",
+    "support",
+    "selection",
+  ]) {
+    await page.goto("/" + pageName, { waitUntil: "domcontentloaded" });
+    await expect(page.locator("footer")).toContainText(
+      "Handpicked by humans. Worth your time.",
+    );
+    await expect(page.locator(".infoPage h1")).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(375);
+  }
+  await expect(page.locator(".infoPage section")).toHaveCount(7);
+  await page.screenshot({ path: "test-results/selection.jpg" });
+});

@@ -26,28 +26,7 @@ import {
   type viewer,
 } from "@/lib/db";
 import { Form } from "./controls";
-const info: Record<string, [string, string]> = {
-  about: [
-    "Made by humans. Worth your time.",
-    "WorthScroll is a free collection of individually reviewed YouTube videos. A person chooses each video. You decide what to play, when to move on, and when to stop.",
-  ],
-  selection: [
-    "How videos are selected",
-    "Editors watch individual videos and check authorship, sourcing, accuracy, the title, thumbnail and value for viewers. We exclude Shorts, AI-generated spam, deceptive packaging and reuploads without permission. A featured channel gets no automatic approvals. Report concerns on any watch page.",
-  ],
-  privacy: [
-    "Privacy",
-    "Browsing needs no account. Your browser stores your theme and requests the Geist typeface from Google Fonts. YouTube receives requests for thumbnails and embedded players and may use cookies. Appwrite processes your account, email, preferences, library, viewing history and submissions. A private session cookie keeps you signed in. Signed-in playback keeps the 50 most recently played distinct videos, even with recommendations off. Clear history or delete your account from Settings. Reports and submissions are visible to moderators. Guest submissions are not linked to an account. We use network addresses for temporary rate limits and a hashed identifier to prevent duplicate guest reports. Avoid including sensitive information.",
-  ],
-  terms: [
-    "Terms of use",
-    "Use WorthScroll for lawful discovery. Do not spam the submission form or impersonate another person. Only submit public links. Editors may decline or remove any listing. Videos and descriptions belong to their creators. External sites and offers are independent of WorthScroll. By using the YouTube player you agree to the YouTube Terms of Service.",
-  ],
-  support: [
-    "Support WorthScroll",
-    "Viewing is free. You can help by recommending thoughtful work, reporting problems, contributing code or sharing the project. We do not sell placement or access.",
-  ],
-};
+import { InfoPage, isInfoPage } from "./info";
 export async function Other({
   page,
   u,
@@ -61,26 +40,7 @@ export async function Other({
   data: Catalog;
   query: Record<string, string>;
 }) {
-  if (Object.hasOwn(info, page))
-    return (
-      <section className="prose">
-        <h1>{info[page][0]}</h1>
-        <p>{info[page][1]}</p>
-        <p>
-          <Link href="/submit">Recommend a video or creator</Link> ·{" "}
-          <a href="https://github.com/anirudhxp/worthscroll">
-            Open-source repository
-          </a>
-        </p>
-        <p>
-          WorthScroll uses YouTube API Services.{" "}
-          <a href="https://www.youtube.com/t/terms">YouTube Terms</a> ·{" "}
-          <a href="https://policies.google.com/privacy">
-            Google Privacy Policy
-          </a>
-        </p>
-      </section>
-    );
+  if (isInfoPage(page)) return <InfoPage page={page} />;
   const warning = preview && (
     <p className="text-sm">
       Local preview · Connect Appwrite to enable accounts and submissions.

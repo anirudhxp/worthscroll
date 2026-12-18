@@ -12,10 +12,12 @@ const nextConfig = {
       beforeFiles: [
         "/",
         "/watch/:id",
+        "/playlist/:id",
         "/category/:id",
         "/creator/:id",
         "/explore",
         "/featured",
+        "/playlists",
         "/creators",
         "/search",
       ].map((source) => ({

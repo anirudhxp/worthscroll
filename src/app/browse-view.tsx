@@ -6,6 +6,7 @@ import { Description } from "./description";
 import {
   BookmarkSimpleIcon,
   MegaphoneSimpleIcon,
+  PlaylistIcon,
   HeartIcon,
   ArrowUpRightIcon,
   CaretRightIcon,
@@ -297,6 +298,67 @@ export function BrowseView({
             </Link>
           </div>
           {creatorList(channels.slice(0, 6))}
+        </>
+      );
+    }
+    if (page === "playlists")
+      return (
+        <>
+          <h1>Playlists</h1>
+          {data.courses?.length ? (
+            <div className="gridVideos">
+              {data.courses.map((course) => (
+                <Link
+                  className="person"
+                  key={course.slug}
+                  href={"/playlist/" + course.slug}
+                >
+                  <PlaylistIcon
+                    className="shrink-0 text-[var(--accent)]"
+                    size={24}
+                  />
+                  <span className="min-w-0 wrap-anywhere">{course.name}</span>
+                  <CaretRightIcon className="ml-auto shrink-0" />
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="empty">
+              No courses here yet.{" "}
+              <Link href="/explore">Explore individual videos</Link>
+            </div>
+          )}
+          {pager()}
+        </>
+      );
+    if (page === "playlist") {
+      if (!data.course) return notFound();
+      return (
+        <>
+          <Link href="/playlists" className="btn mb-4">
+            All playlists
+          </Link>
+          <h1 className="wrap-anywhere">{data.course}</h1>
+          <p>
+            Follow the lessons in order. Only approved, available videos appear
+            here.
+          </p>
+          {videos.length ? (
+            grid(videos)
+          ) : (
+            <div className="empty">No published lessons on this page yet.</div>
+          )}
+          {pager()}
+          {u?.isAdmin && (
+            <Form
+              op="playlistRemove"
+              id={id}
+              className="mt-6"
+              confirm="Remove this public playlist link? Videos stay in the catalog."
+            >
+              <button className="btn">Remove playlist link</button>
+            </Form>
+          )}
         </>
       );
     }

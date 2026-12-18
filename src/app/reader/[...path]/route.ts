@@ -17,9 +17,9 @@ export async function GET(
   if (
     !(
       path.length === 1
-        ? ["explore", "featured", "search", "creators"]
+        ? ["explore", "featured", "playlists", "search", "creators"]
         : path.length === 2
-          ? ["creator", "category", "watch"]
+          ? ["playlist", "creator", "category", "watch"]
           : []
     ).includes(path[0])
   )

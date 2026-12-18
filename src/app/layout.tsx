@@ -3,7 +3,7 @@ import { ToastHost } from "./toast";
 import "./globals.css";
 export const metadata = {
   title: "WorthScroll",
-  description: "Made by humans. Worth your time.",
+  description: "Handpicked by humans. Worth your time.",
   referrer: "strict-origin-when-cross-origin",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {

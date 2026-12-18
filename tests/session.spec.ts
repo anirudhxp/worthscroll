@@ -44,6 +44,7 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     limit: number;
     filters: { method: string; attribute: string; values: string[] }[];
   }[] = [];
+  let course: { value: string } | undefined;
   let storedSettings: { value: string } | undefined;
   const writes: Record<string, string>[] = [];
   const server = createServer(async (req, res) => {
@@ -98,6 +99,7 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
       req.method === "PUT" ||
       req.method === "PATCH"
     ) {
+      if (path.includes("/settings/rows/pl-")) course = JSON.parse(raw).data;
       if (path.endsWith("/settings/rows/public"))
         storedSettings = JSON.parse(raw).data;
       writes.push(JSON.parse(raw).data);
@@ -112,6 +114,9 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
       count++;
     if (path.endsWith("/settings/rows/public") && storedSettings)
       return send(storedSettings);
+    if (path.includes("/settings/rows/pl-") && course) return send(course);
+    if (path.endsWith("/settings/rows") && course)
+      return send({ rows: [{ ...course, $id: "pl-" + "a".repeat(32) }] });
     if (path.includes("/videos/rows/")) return send(fixtures[14]);
     if (path.includes("/channels/rows/"))
       return send({
@@ -153,6 +158,20 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
         const batch = matches.slice(after ? 12 : 0).slice(0, limit);
         measuredVideos += batch.length;
         return send({ rows: batch });
+      }
+      if (
+        table === "videos" &&
+        !measure &&
+        !ids.length &&
+        filters.some(
+          (f) => f.method === "orderDesc" && f.attribute === "$updatedAt",
+        )
+      ) {
+        return send({
+          rows: fixtures
+            .slice(0, 3)
+            .map((v) => ({ ...v, $updatedAt: "2026-12-17T15:00:00Z" })),
+        });
       }
       if (table === "videos" && ids.length) {
         return send({
@@ -219,6 +238,7 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     expect(login.ok(), await login.text()).toBe(true);
     expect(login.headers()["set-cookie"]).toMatch(/HttpOnly/i);
     expect((await submit("settings")).status()).toBe(403);
+    expect((await submit("playlistImport")).status()).toBe(403);
     const change = await submit("theme", { theme: "dark", user: "bob" });
     expect(change.ok(), await change.text()).toBe(true);
     expect(writes[0]).toMatchObject({ user: "alice", theme: "dark" });
@@ -326,6 +346,7 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
     await expect(page.locator("article")).toHaveCount(24);
     await expect(page.locator(".hero")).toHaveCount(0);
+    await expect(page.locator(".cardInfo img.avatar").first()).toBeVisible();
     const avatarSizes = await page
       .locator(".cardInfo img.avatar:visible")
       .evaluateAll((images) =>
@@ -335,7 +356,11 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     for (const [width, height] of avatarSizes) expect(width).toBe(height);
     expect(measuredVideos).toBe(13);
     expect(
-      requests.some((r) => r.filters.some((f) => f.attribute === "featured")),
+      requests.some(
+        (r) =>
+          r.table === "videos" &&
+          r.filters.some((f) => f.attribute === "featured"),
+      ),
     ).toBe(false);
     expect(count).toBeLessThanOrEqual(5);
     expect(historyReads).toBe(priorReads);
@@ -418,6 +443,96 @@ test("Appwrite SDK session cookie, ownership, CSRF and admin checks using a loca
     await expect(page.locator(".searchBox")).toHaveCount(0);
     expect(requests.every((r) => r.limit >= 1 && r.limit <= 24)).toBe(true);
     await page.screenshot({ path: "test-results/studio.jpg" });
+    expect(
+      (
+        await submit("playlistPreview", {
+          url: "https://youtube.com.example.org/playlist?list=PLfake123456",
+        })
+      ).status(),
+    ).toBe(400);
+    expect(
+      (
+        await submit("playlistImport", {
+          lesson: fixtures[0].id,
+          category: "science",
+        })
+      ).status(),
+    ).toBe(400);
+    const existing = await submit("playlistImport", {
+      lesson: fixtures[0].id,
+      category: "science",
+      reviewed: "yes",
+    });
+    expect(await existing.json()).toMatchObject({ existing: 1, imported: 0 });
+    await page.getByRole("link", { name: "Import a playlist" }).click();
+    await page.getByText(/Bulk moderation ·/).click();
+    await page.getByRole("button", { name: "Select all on page" }).click();
+    await expect(page.locator("input[name=id]:checked")).toHaveCount(3);
+    await page.getByRole("button", { name: "Clear selection" }).click();
+    await expect(page.locator("input[name=id]:checked")).toHaveCount(0);
+    await page.getByText(/Bulk moderation ·/).click();
+    const steps: number[] = [];
+    await page.route("**/api", async (route) => {
+      const body = route.request().postData() || "";
+      if (body.includes("playlistPreview")) {
+        const last = body.includes("token-two");
+        const items = (
+          last ? fixtures.slice(49, 53) : fixtures.slice(0, 50)
+        ).map(({ id, title }) => ({ id, title }));
+        return route.fulfill({
+          json: { items, next: last ? "" : "token-two" },
+        });
+      }
+      if (body.includes("playlistImport")) {
+        const n = body.split('name="lesson"').length - 1;
+        steps.push(n);
+        return route.fulfill({
+          json: { imported: n, created: 0, skipped: [], existing: 0 },
+        });
+      }
+      return route.continue();
+    });
+    await page
+      .getByLabel("Playlist URL")
+      .fill("https://www.youtube.com/playlist?list=PLfake123456");
+    await page.getByRole("button", { name: "Preview playlist" }).click();
+    await expect(page.locator("#playlist li")).toHaveCount(53);
+    await page.getByLabel("Playlist category").selectOption("science");
+    await expect(
+      page.getByRole("button", { name: "Import 53 as drafts" }),
+    ).toBeDisabled();
+    await page.locator("#playlist li input").first().uncheck();
+    await page.getByLabel(/I reviewed every selected/).check();
+    await page.setViewportSize({ width: 375, height: 820 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(375);
+    await page
+      .locator("#playlist")
+      .evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await page.screenshot({ path: "test-results/playlist.jpg" });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByRole("button", { name: "Import 52 as drafts" }).click();
+    await page.getByLabel("Playlist title").fill("Learning maths");
+    expect(steps).toEqual([25, 25, 2]);
+    await page.getByRole("button", { name: "Save public playlist" }).click();
+    const courseLink = page.getByRole("link", { name: /Open playlist/ });
+    await expect(courseLink).toBeVisible();
+    const path = await courseLink.getAttribute("href");
+    expect(JSON.parse(course!.value).ids).toEqual(
+      fixtures.slice(1, 53).map((v) => v.id),
+    );
+    const guestCourse = await request.get(origin + "/reader" + path);
+    const markup = await guestCourse.text();
+    expect(markup).toContain("Learning maths");
+    expect(
+      await (await request.get(origin + "/reader/playlists")).text(),
+    ).toContain("Learning maths");
+    expect(markup.indexOf("Title " + fixtures[1].id)).toBeGreaterThan(0);
+    expect(markup.indexOf("Title " + fixtures[2].id)).toBeGreaterThan(
+      markup.indexOf("Title " + fixtures[1].id),
+    );
+    await page.unroute("**/api");
     await page.getByRole("link", { name: "Settings" }).click();
     await expect(page.getByLabel("Button text")).toHaveValue(
       announcement.bannerLabel,

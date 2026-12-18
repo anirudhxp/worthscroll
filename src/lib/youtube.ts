@@ -1,6 +1,6 @@
 import { get, put, patch, key, rows } from "./db";
 import type { Channel, Video } from "./model";
-import { Query } from "node-appwrite";
+import { AppwriteException, Query } from "node-appwrite";
 export class InputError extends Error {}
 export function check(
   ok: unknown,
@@ -178,6 +178,117 @@ export async function uploads(id: string, pageToken = "") {
     maxResults: "25",
     pageToken,
   });
+}
+export function playlistId(value: string) {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new InputError("Paste a YouTube playlist link.");
+  }
+  const id = url.searchParams.get("list") || "";
+  check(
+    url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      /^(?:(?:www|m|music)\.)?youtube\.com$|^youtu\.be$/.test(url.hostname) &&
+      /^[\w-]{10,96}$/.test(id),
+    "Use a YouTube playlist link containing list=.",
+  );
+  return id;
+}
+
+export async function previewLessons(url: string, pageToken: string) {
+  const page = await api("playlistItems", {
+    playlistId: playlistId(url),
+    part: "snippet,contentDetails",
+    maxResults: "50",
+    pageToken,
+    fields: "nextPageToken,items(snippet(title),contentDetails(videoId))",
+  });
+  return {
+    items: page.items.map((i) => ({
+      id: i.contentDetails?.videoId || "",
+      title: i.snippet.title,
+    })),
+    next: page.nextPageToken || "",
+  };
+}
+
+async function missing(table: string, ids: string[]) {
+  if (!ids.length) return [];
+  const existing = await rows<{ id: string }>(table, ids.length, [
+    Query.equal("id", ids),
+    Query.select(["id"]),
+  ]);
+  const known = new Set(existing.map((x) => x.id));
+  return ids.filter((id) => !known.has(id));
+}
+
+// Create only. A retry or concurrent import must never overwrite a review.
+async function createDraft<T extends { id: string }>(table: string, data: T) {
+  try {
+    await put(table, key(data.id), data, true);
+    return true;
+  } catch (e) {
+    if (e instanceof AppwriteException && e.code === 409) return false;
+    throw e;
+  }
+}
+export async function importLessons(ids: string[], category: string) {
+  check(
+    ids.length > 0 &&
+      ids.length <= 25 &&
+      ids.every((id) => /^[\w-]{11}$/.test(id)),
+  );
+  const fresh = await missing("videos", ids);
+  const items = fresh.length
+    ? (
+        await api("videos", {
+          id: fresh.join(","),
+          part: "snippet,contentDetails,status",
+        })
+      ).items
+    : [];
+  const usable = items.map(metadata).filter((v) => v.available && v.embeddable);
+  const creators = await missing("channels", [
+    ...new Set(usable.map((v) => v.channel)),
+  ]);
+  const absent = new Set(creators);
+  let created = 0,
+    imported = 0;
+  if (creators.length) {
+    for (const c of (await channels(creators.join(","))).items) {
+      if (await createDraft("channels", { ...channelData(c), ...draft() }))
+        created++;
+      absent.delete(c.id);
+    }
+  }
+  const skipped: string[] = [];
+  for (const id of fresh) {
+    const v = usable.find((v) => v.id === id);
+    if (!v || absent.has(v.channel)) {
+      skipped.push(id);
+      continue;
+    }
+    if (
+      await createDraft("videos", {
+        ...v,
+        ...draft(),
+        reviewed: true,
+        tags: [],
+        category,
+      })
+    )
+      imported++;
+  }
+  return {
+    imported,
+    created,
+    skipped,
+    existing: ids.length - imported - skipped.length,
+  };
 }
 export async function refresh() {
   const cutoff = new Date(Date.now() - 14 * 86400000).toISOString();

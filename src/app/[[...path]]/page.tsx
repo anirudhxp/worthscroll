@@ -15,13 +15,14 @@ export default async function Page({ params, searchParams }: Props) {
   if (
     parts.length &&
     !(parts.length === 2
-      ? ["watch", "creator", "category"].includes(parts[0])
+      ? ["watch", "playlist", "creator", "category"].includes(parts[0])
       : parts.length === 1 &&
         [
           "creators",
           "search",
           "explore",
           "featured",
+          "playlists",
           "account",
           "saved",
           "history",

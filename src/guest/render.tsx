@@ -97,7 +97,7 @@ export function render(view: ViewData | null) {
             {!view && <meta name="robots" content="noindex" />}
             <meta
               name="description"
-              content="Made by humans. Worth your time."
+              content="Handpicked by humans. Worth your time."
             />
             <link rel="icon" href="/icon.svg" />
             <script

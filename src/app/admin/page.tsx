@@ -16,6 +16,7 @@ import {
   type Ticket,
 } from "@/lib/db";
 import { duration, type Video, type Category, type Channel } from "@/lib/model";
+import { PlaylistImport, BulkSelection } from "./playlist-import";
 import { uploads } from "@/lib/youtube";
 import { Form, Player } from "../controls";
 import { CategorySymbols } from "../category-icons";
@@ -157,7 +158,7 @@ export default async function Admin({
     ["tags", "videos"].includes(tab)
       ? rows<Category & Stamp>("categories", 100, [
           Query.orderAsc("position"),
-          Query.select(["name", "slug", "position"]),
+          Query.select(["name", "slug", "position", "active"]),
         ])
       : records<Category & Stamp>(
           "categories",
@@ -498,8 +499,18 @@ export default async function Admin({
               Import draft
             </button>
           </Form>
-          <small>Imports stay private until individually approved.</small>
+          <small>
+            Single imports start as private drafts. Approve the creator before
+            publishing a video.
+          </small>
         </section>
+      )}
+      {tab === "videos" && (
+        <PlaylistImport
+          categories={cats
+            .filter((c) => c.active)
+            .map(({ name, slug }) => ({ name, slug }))}
+        />
       )}
       {playlist && (
         <section className="studioBox">
@@ -544,25 +555,27 @@ export default async function Admin({
       {tab === "videos" && list.length > 0 && (
         <details className="studioBox">
           <summary>
-            Bulk moderation
+            Bulk moderation · select videos on this page
             <CaretDownIcon />
           </summary>
           <Form op="moderate" className="stack">
             {table}
+            <small>
+              Approval requires reviewed videos, approved creators and active
+              categories. Existing tags and Featured choices stay intact.
+            </small>
             <input type="hidden" name="bulk" value="1" />
-            {list.map((v) => (
-              <label key={v.id}>
-                <input type="checkbox" name="id" value={v.id} />
-                {"title" in v ? v.title : v.name}
-              </label>
-            ))}
+            <BulkSelection
+              key={videos.map((v) => v.id).join(",")}
+              items={videos.map(({ id, title }) => ({ id, title }))}
+            />
             {status("pending")}
             {save}
           </Form>
         </details>
       )}
       {!overview && !settings && (
-        <section className="studioBox records">
+        <section id="records" className="studioBox records">
           <form
             className="studioFilter"
             action="/admin"

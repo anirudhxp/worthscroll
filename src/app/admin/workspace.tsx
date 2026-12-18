@@ -14,6 +14,7 @@ import {
   WarningCircleIcon,
   UserCircleIcon,
   ArrowRightIcon,
+  PlaylistIcon,
   ClockCounterClockwiseIcon,
 } from "@phosphor-icons/react/ssr";
 import { Theme } from "../controls";
@@ -228,6 +229,19 @@ export function Overview({
           </section>
           <section className="studioBox">
             <h2>Quick actions</h2>
+            <Link className="wsLine" href={href("videos") + "#playlist"}>
+              <PlaylistIcon size={20} />
+              <div>Import a playlist</div>
+              <ArrowRightIcon />
+            </Link>
+            <Link
+              className="wsLine"
+              href={href("videos") + "&filter=pending#records"}
+            >
+              <VideoCameraIcon size={20} />
+              <div>Review video drafts</div>
+              <ArrowRightIcon />
+            </Link>
             <Link className="wsLine" href={href("channels") + "#import"}>
               <UsersThreeIcon size={20} />
               <div>Import a creator</div>

@@ -1318,3 +1318,24 @@ main label:has(> input[type="checkbox"]:focus-visible) {
   justify-content: center;
   flex-wrap: wrap;
 }
+.infoPage {
+  max-width: 720px;
+  margin: clamp(12px, 4vw, 52px) auto 60px;
+  overflow-wrap: anywhere;
+}
+.infoEyebrow {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .13em;
+  margin-bottom: 12px;
+}
+.infoPage h1 { font-size: clamp(32px, 4.4vw, 52px); margin-bottom: 18px; }
+.infoPage .intro { font-size: clamp(19px, 2vw, 23px); line-height: 1.45; color: var(--ink); letter-spacing: -.02em; }
+.infoPage section { margin-block: 34px; }
+.infoPage h2 { font-size: 22px; margin: 0 0 12px; letter-spacing: -.025em; }
+.infoPage p { font-size: 16px; color: color-mix(in srgb,var(--ink) 83%,var(--muted)); white-space: normal; margin: 10px 0; }
+.infoPage .row { margin-top: 30px; gap: 18px; }
+.infoPage .policyLinks { font-size: 14px; margin-top: 24px; }
+.infoPage a:not(.btn):hover { text-decoration: underline; }

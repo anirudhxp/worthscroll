@@ -1,9 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { unstable_cache } from "next/cache";
 import { Query } from "node-appwrite";
 import { publicCache } from "./public-cache";
 import {
   databaseId,
   db,
+  get,
+  rows,
   key,
   navigation,
   preview,
@@ -226,7 +229,46 @@ export async function publicVideo(
     return v;
 }
 
+// Public playlist snapshots use reserved pl- keys. Never send raw settings to a view.
+const courseDirectory = unstable_cache(
+  async (page: number) => {
+    const list = await rows<{ $id: string; value: string }>(
+      "settings",
+      pageSize + 1,
+      [
+        Query.notEqual("$id", "public"),
+        Query.orderDesc("$updatedAt"),
+        Query.orderDesc("$id"),
+        Query.offset((page - 1) * pageSize),
+        Query.select(["$id", "value"]),
+      ],
+    );
+    const courses = list
+      .slice(0, pageSize)
+      .filter((row) => /^pl-[a-f0-9]{32}$/.test(row.$id))
+      .map((row) => ({
+        slug: row.$id.slice(3),
+        name: String(JSON.parse(row.value).name),
+      }));
+    return { courses, more: list.length > pageSize };
+  },
+  ["playlists", databaseId, process.env.APPWRITE_PROJECT || "preview"],
+  { tags: ["playlists"], revalidate: 1800 },
+);
+const course = unstable_cache(
+  async (slug: string) => {
+    const row = await get<{ value: string }>("settings", "pl-" + slug);
+    return row
+      ? (JSON.parse(row.value) as { name: string; ids: string[] })
+      : null;
+  },
+  ["playlist", databaseId, process.env.APPWRITE_PROJECT || "preview"],
+  { tags: ["playlists"], revalidate: 1800 },
+);
+
 type BrowseData = Catalog & {
+  course?: string;
+  courses?: { slug: string; name: string }[];
   feed?: { videos: Video[]; next: string };
   more?: boolean;
 };
@@ -248,6 +290,18 @@ export async function browseData(
     query.sort ||
     query.category
   );
+  if (page === "playlists")
+    return preview ? empty : { ...empty, ...(await courseDirectory(current)) };
+  if (page === "playlist") {
+    if (preview || !/^[a-f0-9]{32}$/.test(id)) return empty;
+    const list = await course(id);
+    if (!list) return empty;
+    return {
+      ...nav,
+      course: list.name,
+      ...(await libraryPage(list.ids, false, current, active)),
+    };
+  }
   if (libraryIds)
     return {
       ...nav,

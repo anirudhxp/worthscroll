@@ -644,3 +644,22 @@
 .iconTiles [aria-pressed="true"] {
   box-shadow: inset 0 0 0 2px currentColor;
 }
+.studio .course, #records {scroll-margin-top:calc(var(--bar) + 18px)}
+.course h2 svg,.course a:not(.btn),.course [role="alert"] {color:var(--accent)}
+.course p {color:var(--muted);margin:10px 0 15px}
+.course h2 {margin-bottom:0}
+.course .row {gap:12px}
+.course input:not([type=checkbox]) {flex:1;min-width:min(220px,100%)}
+.course label {flex:1;min-width:min(235px,100%)}
+.course button:disabled {opacity:.55;cursor:not-allowed}
+.course ol {max-height:330px;overflow:auto;margin:12px 0 18px;background:var(--soft);padding:6px 14px;border-radius:var(--radius-md)}
+.course li {display:flex;align-items:center;gap:12px;padding:10px 0}
+.course li a:not(.btn) {color:var(--ink);overflow-wrap:anywhere}
+.course li a:hover {text-decoration:underline}
+.course li svg {display:inline;color:var(--muted)}
+.course li input {flex:none;accent-color:var(--accent);width:17px;height:17px}
+.coursePublish {margin-top:20px}
+.studio .records .recordName {white-space:normal;overflow-wrap:anywhere}
+.studio .records .recordName small {white-space:normal}
+.studio .records .stack > .btn.primary {position:sticky;bottom:12px;z-index:2;box-shadow:0 4px 14px #0002}
+@media(max-width:600px){.course .row > :is(.btn,.selectField){width:100%}.course label {font-size:13px}}

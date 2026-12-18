@@ -3,6 +3,7 @@ import {
   HouseIcon,
   CompassIcon,
   SparkleIcon,
+  PlaylistIcon,
   UsersThreeIcon,
   BookmarkSimpleIcon,
   HeartIcon,
@@ -41,7 +42,8 @@ export function Shell({
 }) {
   const { Link, Menu, SidebarBackdrop, Theme } = ui;
   function item(href: string, label: string, Icon: typeof HouseIcon) {
-    const active = path === href;
+    const active =
+      path === href || (href === "/playlists" && path.startsWith("/playlist/"));
     return (
       <Link
         key={href}
@@ -103,6 +105,7 @@ export function Shell({
           {item("/", "Home", HouseIcon)}
           {item("/explore", "Explore", CompassIcon)}
           {item("/featured", "Featured", SparkleIcon)}
+          {item("/playlists", "Playlists", PlaylistIcon)}
           {item("/creators", "Creators", UsersThreeIcon)}
           <h3>Library</h3>
           {item("/saved", "Saved", BookmarkSimpleIcon)}
@@ -136,7 +139,7 @@ export function Shell({
         {children}
         <footer>
           <span>
-            Made by humans. Worth your time.
+            Handpicked by humans. Worth your time.
             {preview && " · Local sample catalog"}
           </span>
           {["About", "Selection", "Privacy", "Terms", "Support"].map((x) => (
